@@ -15,6 +15,21 @@ This is a study tool, not a treatment. The design choices below were picked from
 | **Movement breaks (focus timer)** | One bout of exercise gave small, short-lived attention gains in meta-analyses; effects are modest and vary. | Modest |
 | **Body doubling** (not built in) | Popular among people with ADHD; controlled evidence is thin and inconclusive. Mentioned so you can try it yourself. | Inconclusive |
 
+### For maths
+
+Mostly school-age studies; effects on adult beginners or on ADHD are inferred, not measured.
+
+| Rule | Finding | Source |
+|---|---|---|
+| Every step shown, solving comes after | Novices learn faster from worked examples than from unguided problem solving | Sweller and Cooper 1985 |
+| A second, harder example; small gaps between steps | Sequences of examples help transfer | Renkl; Reed and Bolstad; Pillay |
+| Picture, formula and sentence on one screen | Split attention costs extra load | Chandler and Sweller 1992 |
+| A `why` on every step, a `trap` on every formula | Prompted self-explanation improves procedure, concepts and transfer | Chi 1989; Rittle-Johnson et al. 2017 (meta-analysis) |
+| Numbers, then picture, then symbols | Concreteness fading | Fyfe, McNeil, Son and Goldstone 2014; Fyfe and Nathan 2019 |
+| A `plan` and a `reason` per proof line | Self-explanation training improved proof comprehension in 3 experiments | Hodds, Alcock and Inglis 2014 |
+| `spot` and two-method `compare` | Recommended for algebra; evidence level "minimal" for solved problems, "moderate" for choosing between strategies | IES What Works Clearinghouse practice guide (revised 2018) |
+| Warm-ups and the capstone mix topics | Spacing helped maths learning; retrieval practice alone is less certain in maths | Murray et al. 2025, *Educational Psychology Review* |
+
 "Interest-based nervous system" is a popular label, not a tested model. The tool does not rely on it.
 
 ## Sources consulted

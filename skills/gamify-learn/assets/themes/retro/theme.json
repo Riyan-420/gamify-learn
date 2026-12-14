@@ -1,0 +1,13 @@
+{
+  "label": "Retro",
+  "color": ["#12213f", "#080c22"],
+  "bg": "<div class=\"cloud c1\"></div><div class=\"cloud c2\"></div><div class=\"cloud c3\"></div><div class=\"floor\"></div>",
+  "dark": {"bg": "#0f1632", "ink": "#e6eefc", "line": "#b3c3e6"},
+  "fonts": [
+    {"family": "Press Start 2P", "file": "PressStart2P-latin.woff2"},
+    {"family": "VT323", "file": "VT323-latin.woff2"}
+  ],
+  "svg": {
+    "map": {}
+  }
+}

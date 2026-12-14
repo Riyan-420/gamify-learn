@@ -12,19 +12,27 @@ The concept ledger is what keeps the story linear and forces relearning:
 """
 import json, os, re, sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import math_check
 import themes
+import visual  # noqa: F401  (makes figure importable)
+import figure
 
 STEP_TYPES = {"predict", "idea", "decode", "worked", "lab", "figure", "dump", "quiz", "cards", "html", "flow", "compare", "solve", "code", "proof", "graph", "spot"}
 PASSIVE = {"idea", "decode", "worked", "figure", "flow", "compare", "html", "code", "proof", "graph"}
-# inline/display maths: a $ opens it only if a non-space follows, and closes it only if a non-space precedes it and no digit follows ("$1,000 and $2,000" is money)
-MATH_RX = re.compile(r"\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)")
 EXPR_OK = re.compile(r"[A-Za-z0-9_+\-*/().,\s<>=?:%!&|]*")   # what a graph/lab expression may contain (JavaScript; ^ is XOR there, not a power)
 FORMULA_HINT = re.compile(r"(?<![A-Za-z])[A-Za-z]\w{0,3}\s*=\s*[^=\s]|\b\w\s*[\^/×·*]\s*\w|[√Σ∫≈≤≥]")
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 # math written as plain text instead of $...$ (rendered by KaTeX): powers, sqrt(), sums, matrices, 'a x b' products, exp()/ln()
 PLAIN_MATH = re.compile(r"[A-Za-z0-9)\]]\^[A-Za-z0-9(\-]|\bsqrt\(|\bsum_|\[[^\]]*\d[^\]]*;[^\]]*\d[^\]]*\]|\d\s+x\s+[\d(]|\)\s+x\s+[\d(]|\b(?:exp|ln|log|atan2?|cos|sin|tan)\(")
-SKIP_KEYS = {"source", "svg", "viz", "code", "html", "images", "src", "id", "ids", "type", "teaches", "needs", "credit", "alt", "tex", "expr", "plot", "controls", "fmt", "unit", "functions", "tangents", "secants", "shades", "vlines", "hlines", "texts", "params", "x", "y"}
+SKIP_KEYS = {"fig", "focus", "source", "svg", "viz", "code", "html", "images", "src", "id", "ids", "type", "teaches", "needs", "credit", "alt", "tex", "expr", "plot", "controls", "fmt", "unit", "functions", "tangents", "secants", "shades", "vlines", "hlines", "texts", "params", "x", "y"}
+
+
+# step type -> fields it cannot work without
+REQUIRED = {"idea": ["title", "lines"], "worked": ["title", "problem", "answer"], "solve": ["problem", "answer"], "proof": ["title", "claim"],
+            "spot": ["problem", "answer"], "predict": ["prompt", "answer"], "dump": ["points"], "code": ["code"], "lab": ["controls"]}
+# step type -> (list field, fewest entries, what an entry is)
+AT_LEAST = {"decode": ("parts", 2, "one per symbol"), "worked": ("steps", 2, "label + work"), "solve": ("steps", 2, "shown after the attempt"),
+            "proof": ("steps", 2, "label + work + reason"), "spot": ("steps", 3, "the solution that contains the mistake"), "flow": ("nodes", 2, "label + sub")}
 
 
 def text_leaves(o, key=""):
@@ -33,9 +41,8 @@ def text_leaves(o, key=""):
             yield o
     elif isinstance(o, dict):
         for k, v in o.items():
-            if k in SKIP_KEYS:
-                continue
-            yield from text_leaves(v, k)
+            if k not in SKIP_KEYS:
+                yield from text_leaves(v, k)
     elif isinstance(o, list):
         for v in o:
             yield from text_leaves(v, key)
@@ -184,7 +191,7 @@ def check(c, base="."):
             W.append(f"{P}: start with a 'predict' step (guessing first improves memory)")
         if "dump" not in types and not slides:
             W.append(f"{P}: no 'dump' step (a 60-second brain dump is cheap retrieval practice)")
-        visual = any(s.get("type") in ("lab", "figure", "flow", "compare", "graph") or s.get("viz") or s.get("src") or s.get("images") or s.get("svg") for s in steps)
+        visual = any(s.get("type") in ("lab", "figure", "flow", "compare", "graph") or s.get("fig") or s.get("viz") or s.get("src") or s.get("images") or s.get("svg") for s in steps)
         if not visual and not any(s.get("type") == "solve" for s in steps):
             W.append(f"{P}: nothing visual (add a lab, flow, compare, figure or an svg viz; the learner should SEE the idea)")
         # pacing: passive streaks lose attention; quiz placement counts as active
@@ -203,13 +210,13 @@ def check(c, base="."):
                 continue
             bad = None
             for tx in text_leaves(s):
-                plain = MATH_RX.sub(" ", tx.replace("\\$", " "))
+                plain = math_check.MATH.sub(" ", tx.replace("\\$", " "))
                 if re.search(r"\$(?![\s\d])", plain):   # a leftover $ that looks like the start of maths (money such as $5 is fine; write \$ for a literal dollar next to maths)
                     bad = f"{S}: a $ that opens maths is never closed (or unbalanced $...$) in: {tx[:60]}"
                     break
                 plain = re.sub(r"<[^>]+>", " ", plain)
                 if lint_plain and PLAIN_MATH.search(plain):
-                    bad = f"{S}: math written as plain text ('{PLAIN_MATH.search(plain).group(0)}' in: {tx[:50]}...). Typeset it with $...$ (see references/math-teaching.md)"
+                    bad = f"{S}: math written as plain text ('{PLAIN_MATH.search(plain).group(0)}' in: {tx[:50]}...). Typeset it with $...$ (see references/maths.md)"
                     break
             if bad:
                 W.append(bad)
@@ -227,10 +234,13 @@ def check(c, base="."):
                 uses.append((cid, qi, si, f"{S} 'needs'"))
                 if t != "quiz":
                     touch.setdefault(cid, []).append((qi, t))
+            for k in REQUIRED.get(t, []):
+                if not s.get(k): E.append(f"{S}: {t} needs '{k}'")
+            if t in AT_LEAST:
+                k, least, what = AT_LEAST[t]
+                if len(s.get(k, [])) < least: E.append(f"{S}: {t} needs at least {least} '{k}' ({what})")
             if t == "idea":
-                if not s.get("title"): E.append(f"{S}: idea needs 'title'")
                 ls = s.get("lines", [])
-                if not ls: E.append(f"{S}: idea needs 'lines'")
                 if len(ls) > 6: W.append(f"{S}: {len(ls)} lines; chunk it (max ~5 per screen)")
                 for l in ls:
                     if len(l) > 240: W.append(f"{S}: a line is {len(l)} characters; shorten (one thought per line)")
@@ -240,7 +250,6 @@ def check(c, base="."):
             elif t == "decode":
                 if not s.get("formula") and not s.get("tex"): E.append(f"{S}: decode needs 'formula' (or 'tex' for a typeset formula)")
                 ps = s.get("parts", [])
-                if len(ps) < 2: E.append(f"{S}: decode needs 'parts' (one per symbol)")
                 for p in ps:
                     for k in ("sym", "name", "plain"):
                         if not p.get(k): E.append(f"{S}: a part is missing '{k}'")
@@ -249,30 +258,17 @@ def check(c, base="."):
                 if ps and not s.get("tex") and "[[" not in f: W.append(f"{S}: color-link the formula to its parts with [[0|x]] markup")
                 if f.count("[[") != f.count("]]"): E.append(f"{S}: unbalanced [[ ]] in formula")
             elif t == "worked":
-                for k in ("title", "problem", "answer"):
-                    if not s.get(k): E.append(f"{S}: worked needs '{k}'")
-                if len(s.get("steps", [])) < 2: E.append(f"{S}: worked needs 'steps' (label + work)")
                 if not any(x.get("why") for x in s.get("steps", [])): W.append(f"{S}: worked steps have no 'why' (every step should say WHY it is done, not only what)")
             elif t == "solve":
                 any_solve = True
-                for k in ("problem", "answer"):
-                    if not s.get(k): E.append(f"{S}: solve needs '{k}'")
-                if len(s.get("steps", [])) < 2: E.append(f"{S}: solve needs worked 'steps' (shown after the attempt)")
                 if len(s.get("hints", [])) < 2: W.append(f"{S}: give 2-3 'hints' that nudge without giving the answer (a hint ladder)")
                 if not s.get("needs"): W.append(f"{S}: add 'needs' (which concepts does this problem exercise?)")
             elif t == "proof":
-                for k in ("title", "claim"):
-                    if not s.get(k): E.append(f"{S}: proof needs '{k}'")
-                if len(s.get("steps", [])) < 2: E.append(f"{S}: proof needs 'steps' (label + work + reason)")
                 if not all(x.get("why") or x.get("reason") for x in s.get("steps", [])): W.append(f"{S}: every proof line needs a 'reason' (the rule, definition or earlier line that allows it)")
                 if not s.get("plan"): W.append(f"{S}: add a 'plan' (the proof idea in one sentence) so the learner knows where the lines are going")
             elif t == "spot":
                 stp = s.get("steps", [])
-                for k in ("problem", "answer"):
-                    if not s.get(k): E.append(f"{S}: spot needs '{k}'")
-                if len(stp) < 3: E.append(f"{S}: spot needs at least 3 'steps' (the worked solution that contains the mistake)")
-                bad_n = sum(1 for x in stp if x.get("wrong"))
-                if bad_n == 0: E.append(f"{S}: spot needs at least one step with \"wrong\": true")
+                if not any(x.get("wrong") for x in stp): E.append(f"{S}: spot needs at least one step with \"wrong\": true")
                 for x in stp:
                     if x.get("wrong") and not (x.get("mistake") or x.get("why")): E.append(f"{S}: the wrong step needs 'mistake' (why it is wrong)")
                     if x.get("wrong") and not x.get("fix"): W.append(f"{S}: the wrong step has no 'fix' (show the corrected line)")
@@ -290,26 +286,19 @@ def check(c, base="."):
                     elif "^" in ex_: E.append(f"{S}: graph expr '{ex_}' uses ^ (that is XOR in JavaScript). Write pow(x,2) or x*x")
                     elif not EXPR_OK.fullmatch(ex_): E.append(f"{S}: graph expr '{ex_}' has characters JavaScript cannot read (use pow, sqrt, sin, exp, log, PI)")
                     elif ex_.count("(") != ex_.count(")"): E.append(f"{S}: graph expr '{ex_}' has unbalanced brackets")
-                nf = len(fns)
-                for key, ref in (("tangents", "fn"), ("secants", "fn"), ("shades", "fn")):
+                for key in ("tangents", "secants", "shades"):
                     for it in s.get(key, []):
-                        if it.get(ref, 0) >= max(nf, 1): E.append(f"{S}: a {key[:-1]} points at function {it.get(ref, 0)} but the graph has {nf}")
+                        if it.get("fn", 0) >= max(len(fns), 1): E.append(f"{S}: a {key[:-1]} points at function {it.get('fn', 0)} but the graph has {len(fns)}")
                 caps = s.get("captions", {})
                 stages = {int(k) for k in caps if str(k).isdigit()}
-                used = set()
-                for key in ("functions", "points", "tangents", "secants", "shades", "vlines", "hlines", "texts"):
-                    for it in s.get(key, []):
-                        if it.get("stage"): used.add(int(it["stage"]))
+                used = {int(it["stage"]) for key in ("functions", "points", "tangents", "secants", "shades", "vlines", "hlines", "texts") for it in s.get(key, []) if it.get("stage")}
                 if caps and used and not stages <= used | {0}: W.append(f"{S}: captions {sorted(stages - used)} have no drawing with that 'stage' (they appear but nothing is added to the picture)")
                 if used and not caps: W.append(f"{S}: the graph builds in stages {sorted(used)} but has no 'captions' (one sentence per stage: what just appeared and why)")
-            elif t == "flow":
-                if len(s.get("nodes", [])) < 2: E.append(f"{S}: flow needs 'nodes' (at least 2: label + sub)")
             elif t == "compare":
                 if len(s.get("headers", [])) != 2: E.append(f"{S}: compare needs 'headers': [left, right]")
                 if len(s.get("rows", [])) < 2 or any(len(r) != 3 for r in s.get("rows", [])): E.append(f"{S}: compare needs 'rows': [[label, left, right], ...] (at least 2)")
             elif t == "lab":
                 cs = s.get("controls", [])
-                if not cs: E.append(f"{S}: lab needs 'controls'")
                 ids = [x.get("id") for x in cs]
                 for x in cs:
                     if not re.fullmatch(r"[A-Za-z_]\w*", str(x.get("id", ""))): E.append(f"{S}: control id '{x.get('id')}' must be a JS identifier")
@@ -322,15 +311,22 @@ def check(c, base="."):
                 if s.get("plot") and not (s["plot"].get("series") and s["plot"].get("x")): E.append(f"{S}: plot needs 'series' and 'x': [min,max]")
                 for ex_ in [o.get("expr", "") for o in s.get("outputs", [])] + [p.get("expr", "") for p in (s.get("plot") or {}).get("series", [])]:
                     if "^" in str(ex_): E.append(f"{S}: lab expression '{ex_}' uses ^ (XOR in JavaScript, not a power). Write pow(a,b)")
-            elif t == "predict":
-                if not s.get("prompt") or not s.get("answer"): E.append(f"{S}: predict needs 'prompt' and 'answer'")
-            elif t == "dump":
-                if not s.get("points"): E.append(f"{S}: dump needs 'points' (the checklist)")
             elif t == "figure":
-                if not (s.get("src") or s.get("svg") or s.get("images")): E.append(f"{S}: figure needs 'src', 'images' or 'svg'")
-                if not (s.get("caption") or s.get("images") or (slides and s.get("lines"))): W.append(f"{S}: figure without a 'caption' (say what to look at)")
-            elif t == "code":
-                if not s.get("code"): E.append(f"{S}: code needs 'code' (the text of the snippet)")
+                if not (s.get("fig") or s.get("src") or s.get("svg") or s.get("images")): E.append(f"{S}: figure needs 'fig', 'src', 'images' or 'svg'")
+                if not (s.get("caption") or s.get("fig") or s.get("images") or (slides and s.get("lines"))): W.append(f"{S}: figure without a 'caption' (say what to look at)")
+            if s.get("fig"):
+                try:
+                    spec = figure.load(s["fig"], base)
+                    E.extend(f"{S}: figure: {x}" for x in figure.validate(spec))
+                    known = {p.get("id") for p in spec.get("parts", [])}
+                    for i in {i for f in s.get("focus", []) for i in (f or "").split()} - known:
+                        E.append(f"{S}: focus '{i}' is not a part of the figure ({', '.join(map(str, sorted(known)))})")
+                except (OSError, ValueError) as ex:
+                    E.append(f"{S}: cannot read the figure: {ex}")
+                if t not in ("figure", "idea", "code"): E.append(f"{S}: 'fig' works in figure, idea and code steps")
+                if len(s.get("focus", [])) > len(s.get("lines", [])): E.append(f"{S}: more 'focus' entries than 'lines' (one per line, \"\" lights everything)")
+            elif s.get("focus"):
+                E.append(f"{S}: 'focus' needs a 'fig'")
             if t in ("figure", "idea", "decode"):
                 imgs = list(s.get("images") or [])
                 if s.get("src"): imgs.append({"src": s["src"], "caption": s.get("caption")})
@@ -370,14 +366,10 @@ def check(c, base="."):
     if not any_solve:
         W.append("no 'solve' steps anywhere: the learner never practises producing answers. End with a capstone quest of solve steps that mix earlier concepts")
     # every formula goes through the shipped KaTeX (needs Node.js; skipped quietly without it)
-    try:
-        import math_check
-        me, note = math_check.check(c)
-        E.extend(me)
-        if note:
-            print("  note :", note)
-    except ImportError:
-        pass
+    errs, note = math_check.check(c)
+    E.extend(errs)
+    if note:
+        print("  note :", note)
     return E, W
 
 

@@ -1,8 +1,8 @@
 /* gamify-learn theme pack: MINIMAL. Loaded before the engine; the engine reads window.__THEME.
    icons: name -> (px) => svg string. Monoline 1.6px ink strokes on a 24 grid, one gold fill for stars and coins.
-   palette: confetti + lab plot colours. */
+   palette: confetti colours (token names) and plot line widths. */
 (function(){
-const INK='#14161b',GOLD='#f4c430',ACC='#2346d8';
+const INK='var(--ink)',GOLD='var(--gold)',ACC='var(--acc)';
 const wrap=(px,inner)=>{const s=Math.round(px*8);return '<svg class="ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="'+INK+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+inner+'</svg>'};
 function starPts(cx,cy,R,r){let p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r:R;p.push((cx+rr*Math.cos(a)).toFixed(2)+','+(cy+rr*Math.sin(a)).toFixed(2))}return p.join(' ')}
 const I={
@@ -19,14 +19,5 @@ const I={
  skull:px=>wrap(px,'<path d="M5 11a7 7 0 0 1 14 0v3.5l-1.5 1v3h-11v-3l-1.5-1z"/><path d="M9.3 11.6h.01M14.7 11.6h.01" stroke-width="2.8"/><path d="M10.5 18.5v-2M13.5 18.5v-2"/>'),
  flag:px=>wrap(px,'<path d="M5.5 21V3.5"/><path d="M5.5 4.5h11.5l-2.5 4 2.5 4H5.5" fill="'+ACC+'" stroke="'+ACC+'"/>')
 };
-window.__THEME={
-  name:'minimal',
-  icons:I,
-  palette:{
-    conf:['#2346d8','#f4c430','#14161b','#17784a'],
-    grid:'#e2e4e9',axis:'#5e6472',ink:'#14161b',
-    series:['#d4442e','#2346d8','#14161b'],at:'#d4442e',
-    bw:1,mw:2,lw:2.5,font:"'JetBrains Mono',ui-monospace,Consolas,monospace"
-  }
-};
+window.__THEME={icons:I,palette:{conf:['acc','gold','ink','ok'],bw:1,mw:2,lw:2.5,font:"'JetBrains Mono',ui-monospace,Consolas,monospace"}};
 })();

@@ -1,0 +1,66 @@
+{
+ "kind": "flow",
+ "alt": "Weight goes from traffic to the deck, the hangers and the main cable, then splits between the towers and the anchorages",
+ "source": "ETH Zurich, Suspension Bridges lecture slides, https://concrete.ethz.ch/assets/cable-supported-bridges-part-2-suspension-bridges-2023-02-23.pdf",
+ "key": {
+  "b": "pulled",
+  "a": "pushed"
+ },
+ "parts": [
+  {
+   "id": "traffic",
+   "name": "Traffic",
+   "does": "weight pushes down"
+  },
+  {
+   "id": "deck",
+   "name": "Deck",
+   "does": "shares it along the road"
+  },
+  {
+   "id": "hanger",
+   "name": "Hangers",
+   "does": "pull it up",
+   "tone": "b"
+  },
+  {
+   "id": "cable",
+   "name": "Main cable",
+   "does": "collects every pull",
+   "tone": "b"
+  },
+  {
+   "id": "tower",
+   "name": "Towers",
+   "does": "push it down to the rock",
+   "tone": "a"
+  },
+  {
+   "id": "anchor",
+   "name": "Anchorages",
+   "does": "hold the ends back"
+  }
+ ],
+ "joins": [
+  [
+   "traffic",
+   "deck"
+  ],
+  [
+   "deck",
+   "hanger"
+  ],
+  [
+   "hanger",
+   "cable"
+  ],
+  [
+   "cable",
+   "tower"
+  ],
+  [
+   "cable",
+   "anchor"
+  ]
+ ]
+}

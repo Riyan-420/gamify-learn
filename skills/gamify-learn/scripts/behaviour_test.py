@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behaviour test for a built gamify-learn game (v1.4): resume, back-navigation, swipe safety.
+"""Behaviour test for a built gamify-learn game: resume, back-navigation, swipe safety, light and dark.
 
 usage: python behaviour_test.py game.html [--w 390] [--h 844]
 Drives headless Chrome over the DevTools protocol with real touch events and checks:
@@ -8,28 +8,25 @@ Drives headless Chrome over the DevTools protocol with real touch events and che
   3. coming BACK shows the whole page (nothing to re-reveal) and does not gate NEXT again
   4. a deliberate horizontal swipe changes the screen; a pinch, a swipe on a code block, a zoomed-in swipe,
      a diagonal swipe and a swipe from the screen edge do NOT
-Needs `pip install websocket-client` and Chrome/Edge. Uses port 9334 (never run two at once)."""
-import json, os, subprocess, sys, tempfile, time, urllib.request
-import websocket
+  5. light / dark follows the system until the learner chooses, is remembered, and paper is always light
+Needs Chrome, Chromium or Edge."""
+import argparse
+import json
+import sys
+import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import visual  # noqa: F401
+import browser
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
     pass
-from smoke_test import find_browser
-
-args = sys.argv[1:]
-game = os.path.abspath(args[0])
-W = int(args[args.index("--w") + 1]) if "--w" in args else 390
-H = int(args[args.index("--h") + 1]) if "--h" in args else 844
-chrome = find_browser()
-if not chrome:
-    sys.exit("No Chrome/Chromium/Edge found")
-port = 9334
-prof = tempfile.mkdtemp(prefix="bt-")
-p = subprocess.Popen([chrome, "--headless=new", "--disable-gpu", "--no-sandbox", f"--user-data-dir={prof}",
-                      f"--remote-debugging-port={port}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("game")
+ap.add_argument("--w", type=int, default=390)
+ap.add_argument("--h", type=int, default=844)
+args = ap.parse_args()
 fails, passes = [], 0
 
 
@@ -43,40 +40,11 @@ def ok(cond, msg):
         print("  FAIL", msg)
 
 
-try:
-    for _ in range(50):
-        try:
-            tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
-            if tabs:
-                break
-        except Exception:
-            time.sleep(0.2)
-    tab = [t for t in tabs if t["type"] == "page"][0]
-    ws = websocket.create_connection(tab["webSocketDebuggerUrl"], timeout=30, suppress_origin=True)
-    mid = [0]
-
-    def cmd(method, **params):
-        mid[0] += 1
-        ws.send(json.dumps({"id": mid[0], "method": method, "params": params}))
-        while True:
-            r = json.loads(ws.recv())
-            if r.get("id") == mid[0]:
-                return r.get("result", {})
-
-    def js(expr):
-        r = cmd("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
-        return r.get("result", {}).get("value")
-
-    cmd("Page.enable")
-    cmd("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=2, mobile=True)
-    cmd("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
-    url = "file:///" + game.replace("\\", "/")
+with browser.Page(args.w, args.h, mobile=True, scale=2) as page:
+    cmd, js, url = page.cmd, page.js, browser.file_url(args.game)
 
     def load(hash_=""):
-        cmd("Page.navigate", url="about:blank")      # a fragment-only navigation would not restart the game
-        time.sleep(0.3)
-        cmd("Page.navigate", url=url + hash_)
-        time.sleep(1.2)
+        page.go(url + hash_)
 
     def step():
         return js("(location.hash.match(/#q(\\d+)\\/(\\d+)/)||[]).slice(1).join('/')")
@@ -191,16 +159,27 @@ try:
     ok(step() == base, "swipe while zoomed in is ignored")
     js("delete window.visualViewport.scale")
     # setting off
-    js("""(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('gamify_learn_'));const s=JSON.parse(localStorage.getItem(k));s.swipe=false;localStorage.setItem(k,JSON.stringify(s))})()""")
+    js("""(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('gamify_learn_')&&k!=='gamify_learn_mode');const s=JSON.parse(localStorage.getItem(k));s.swipe=false;localStorage.setItem(k,JSON.stringify(s))})()""")
     load("#q1/3")
     base = step()
     swipe(300, 420, 120, 424)
     ok(step() == base, "swipe does nothing when switched off in Menu")
-finally:
-    try:
-        p.terminate()
-    except Exception:
-        pass
+    # light and dark
+    mode, paper = "document.documentElement.dataset.mode", "getComputedStyle(document.querySelector('.panel')).backgroundColor"
+    page.scheme(False)
+    load("#q1/2")
+    light = js(paper)
+    page.scheme(True)
+    time.sleep(0.3)
+    ok(js(mode) == "dark" and js(paper) != light, "an open page follows the system to dark")
+    cmd("Emulation.setEmulatedMedia", media="print", features=[{"name": "prefers-color-scheme", "value": "dark"}])
+    ok(js(paper) == light, "printing uses the light look")
+    cmd("Emulation.setEmulatedMedia", media="", features=[{"name": "prefers-color-scheme", "value": "dark"}])
+    js("document.querySelector('[data-a=mode]').click()")
+    load("#q1/2")
+    ok(js(mode) == "light", "the button in the bar wins over the system and is remembered")
+    js("document.querySelector('[data-a=menu]').click();document.querySelector('[data-mode=system]').click()")
+    ok(js(mode) == "dark" and js("document.querySelector('[data-mode=system]').classList.contains('blue')"), "Menu > Look > system follows the system again")
 
 print(f"\n{passes} passed, {len(fails)} failed")
 if fails:

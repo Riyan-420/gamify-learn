@@ -3,7 +3,7 @@
  "slug": "math-showcase",
  "theme": "modern",
  "style": "slides",
- "subtitle": "One original course that uses every maths feature of gamify-learn V1.5: equations, graphs, proofs, matrices, calculus, probability.",
+ "subtitle": "One original course that uses every maths feature of gamify-learn: equations, graphs, proofs, matrices, calculus, probability.",
  "about": "Demo and regression test for the maths layer. Original content. If a formula, graph, proof or spot-the-mistake step looks wrong here, it is a bug.",
  "focus_minutes": 15,
  "glossary": [
@@ -1666,8 +1666,7 @@
        "from": -2,
        "to": 2,
        "stage": 2,
-       "color": 1,
-       "label": "95%"
+       "color": 1
       },
       {
        "fn": 0,
@@ -1690,7 +1689,15 @@
       "2": "About **95%** fall within $2\\sigma$. Only 5% are further out."
      },
      "intuition": "The curve is the density: area = probability. The total area is 1.",
-     "keep": "Density: $f(x)=\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-(x-\\mu)^2/2\\sigma^2}$. Big $\\sigma$ = wide, low bell."
+     "keep": "Density: $f(x)=\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-(x-\\mu)^2/2\\sigma^2}$. Big $\\sigma$ = wide, low bell.",
+     "texts": [
+      {
+       "x": 2.6,
+       "y": 0.08,
+       "t": "95%",
+       "stage": 2
+      }
+     ]
     },
     {
      "type": "solve",

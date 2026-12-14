@@ -1,0 +1,47 @@
+/* gamify-learn theme: RETRO. Day = light-blue sky and red bricks. Night = navy sky with stars, pale blue pixel borders, gold key words. */
+:root,.lc{
+  --sky1:#7cc4f5;--sky2:#9fd8ff;--sky3:#c4e8ff;--sky4:#e3f4ff;
+  --ink:#12213f;--ink2:#40527a;--mut:#546485;--key:#a4161a;--key-bg:linear-gradient(transparent 62%,#ffe3e5 62%);--hl:#fff0a8;
+  --paper:#fffdf6;--card:#fff;--cream:#fff8ea;--rec:#fff2c2;--photo:#fff;--edge:#12213f;--faint:#9fb3cf;--drop:rgba(18,33,63,.28);--veil:rgba(18,33,63,.78);--logo:#12213f;
+  --bar:#12213f;--bar-ink:#fff8ea;--bar-mut:#9fd8ff;--bar-key:#ffd23f;--slot:#0a1329;--slot2:#22345f;--hbtn:#c4e8ff;--hbtn-ink:#12213f;--hbtn-edge:#9fd8ff;
+  --on:#fff;--on-gold:#12213f;--on-k:#fff;
+  --red:#e63946;--red2:#a4161a;--red4:#ffe3e5;--red-fill:#d92f3d;--red-lip:#a4161a;
+  --blue:#2a9df4;--blue2:#d6efff;--blue-ink:#1769ab;--blue-fill:#1c75b8;--blue-lip:#0f4f80;
+  --ok:#147a4b;--ok2:#d8f5e6;--ok-fill:#147a4b;--ok-lip:#0b5231;--teal2:#e8fbff;--teal-fill:#0b7890;
+  --gold:#ffd23f;--gold2:#fff4c9;--btn-edge:#12213f;--ghost:#c4e8ff;--ghost-lip:#7cc4f5;
+  --k0:#d42a38;--k1:#1a6fb8;--k2:#a4161a;--k3:#0b7890;--k4:#bb4319;--k5:#1d3557;
+  --d0:#ff8f98;--d1:#6cc0ff;--d2:#ffb4b9;--d3:#74e6ff;--d4:#ffa57d;--d5:#d7e6ff;
+  --g-grid:#c4e8ff;--g-axis:#40527a;--g-ink:#12213f;--g-s0:#e63946;--g-s1:#1f7fd1;--g-halo:#fff;
+  --brick:#e63946;--brick2:#a4161a;--brick-edge:#12213f;--cloud:#fff;
+  --p-r:#e63946;--p-R:#a4161a;--p-w:#fff;--p-y:#ffd23f;--p-o:#ff8a3d;--p-b:#2a9df4;--p-B:#1769ab;--p-n:#12213f;--p-c:#8fe3ff;--p-g:#1a9a5f;
+  --px:'Press Start 2P','Courier New',monospace;--body:'VT323','Courier New',monospace;--mono:ui-monospace,'Cascadia Mono',Consolas,'Courier New',monospace;--floor:44px}
+@media screen{:root[data-mode=dark]{color-scheme:dark;
+  --sky1:#0b1030;--sky2:#111a44;--sky3:#1a2658;--sky4:#22316b;
+  --ink:#e6eefc;--ink2:#b3c3e6;--mut:#9db0d6;--key:#ffd23f;--key-bg:none;--hl:#5a4a12;
+  --paper:#141c3c;--card:#0f1632;--cream:#1b2550;--rec:#2b2f5e;--edge:#6f8fd0;--faint:#3d55a3;--drop:#050817;--veil:rgba(3,5,16,.82);--logo:#050817;
+  --bar:#080c22;--bar-ink:#e6eefc;--bar-mut:#9db0d6;--slot:#050817;--slot2:#22345f;--hbtn:#1a2658;--hbtn-ink:#e6eefc;--hbtn-edge:#3d55a3;
+  --on-k:#0b1030;
+  --red:#ff5c6c;--red2:#c92c41;--red4:#4a1f35;--red-fill:#c92c41;--red-lip:#7d1526;
+  --blue:#5cb8ff;--blue2:#1e3566;--blue-ink:#8ccdff;--blue-fill:#1f6ba8;--blue-lip:#0f3f68;
+  --ok:#4fd69a;--ok2:#173d3a;--ok-fill:#17794c;--ok-lip:#0c4a2e;--teal2:#12324a;--teal-fill:#0b7890;
+  --gold2:#3a3218;--btn-edge:#050817;--ghost:#2a3a78;--ghost-lip:#172250;
+  --k0:#ff8f98;--k1:#6cc0ff;--k2:#ffb4b9;--k3:#74e6ff;--k4:#ffa57d;--k5:#d7e6ff;
+  --g-grid:#2b396f;--g-axis:#b3c3e6;--g-ink:#e6eefc;--g-s0:#f0566a;--g-s1:#3f9fe8;--g-halo:#0f1632;
+  --brick:#7d1f38;--brick2:#4b1226;--brick-edge:#050817;--p-n:#6f8fd0}}
+body{font-size:clamp(23px,2.1vw,28px);line-height:1.18;background:linear-gradient(var(--sky1) 0 16%,var(--sky2) 16% 38%,var(--sky3) 38% 62%,var(--sky4) 62%) fixed}
+@media(max-width:380px){body{font-size:22px}}
+@media(min-width:1100px){body{font-size:clamp(25px,.9vw + 12px,32px)}}
+.cloud{position:fixed;z-index:0;top:16%;left:-120px;width:12px;height:12px;background:var(--cloud);pointer-events:none;opacity:.9;animation:drift 90s linear infinite;
+  --w:var(--cloud);box-shadow:12px 0 var(--w),24px 0 var(--w),36px 0 var(--w),48px 0 var(--w),-12px 12px var(--w),0 12px var(--w),12px 12px var(--w),24px 12px var(--w),36px 12px var(--w),48px 12px var(--w),60px 12px var(--w),12px -12px var(--w),24px -12px var(--w),36px -12px var(--w)}
+.cloud.c2{top:40%;animation-duration:140s;animation-delay:-60s;transform:scale(1.4)}.cloud.c3{top:62%;animation-duration:110s;animation-delay:-30s}
+@keyframes drift{to{left:110vw}}
+body.calm .cloud{display:none}
+/* at night each cloud becomes a row of stars */
+[data-mode=dark] .cloud{left:4vw;width:4px;height:4px;animation:none;transform:none;
+  box-shadow:14vw 60px var(--ink2),25vw -30px var(--w),37vw 90px var(--mut),48vw 10px var(--w),61vw 70px var(--ink2),74vw -20px var(--w),89vw 80px var(--mut)}
+[data-mode=dark] .cloud.c2{left:9vw}[data-mode=dark] .cloud.c3{left:1vw}
+.floor{position:fixed;left:0;right:0;bottom:0;height:calc(44px + env(safe-area-inset-bottom,0px));z-index:20;pointer-events:none;border-top:4px solid var(--brick-edge);
+  --row:linear-gradient(90deg,var(--brick2) 0 4px,transparent 4px);background:linear-gradient(var(--brick2) 0 4px,transparent 4px) 0 0/100% 22px,var(--row) 0 0/44px 22px,var(--row) 22px 22px/44px 22px,var(--brick)}
+/* the pixel font is far bigger than its size says: maths beside it has to grow */
+:is(h1,h2,h3,.crow.chd,.ctl label,.out>span,.sl,.co>small) .katex{font-size:1.5em}
+@media print{.cloud,.floor{display:none}}
