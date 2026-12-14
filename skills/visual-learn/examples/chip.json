@@ -1,0 +1,8 @@
+{"kind": "parts", "title": "Inside a chip package",
+ "alt": "A chip package in three layers: heat spreader on top, the die under it, the substrate at the bottom",
+ "source": "Invented example, layers drawn apart so each one can be seen",
+ "parts": [
+  {"id": "substrate", "name": "Substrate", "does": "Wires the die to the pins", "tone": "b", "blocks": [[0, 0, 0, 200, 200, 16]]},
+  {"id": "die", "name": "Die", "does": "The silicon that does the work", "tone": "a", "blocks": [[50, 50, 64, 100, 100, 10]]},
+  {"id": "heat", "name": "Heat spreader", "does": "Carries heat away from the die", "tone": "m", "blocks": [[0, 0, 120, 200, 200, 12]]}
+ ]}

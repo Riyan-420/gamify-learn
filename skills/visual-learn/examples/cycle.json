@@ -1,0 +1,9 @@
+{"kind": "flow", "title": "How a CPU runs a program",
+ "alt": "Fetch, then decode, then execute, then back to fetch for the next instruction",
+ "source": "The fetch-decode-execute cycle, as in any computer architecture textbook",
+ "parts": [
+  {"id": "fetch", "name": "Fetch", "does": "read the next instruction"},
+  {"id": "decode", "name": "Decode", "does": "work out what it asks for"},
+  {"id": "execute", "name": "Execute", "does": "do it", "tone": "a"}
+ ],
+ "joins": [["fetch", "decode", "bits"], ["decode", "execute", "signals"], ["execute", "fetch", "next instruction"]]}

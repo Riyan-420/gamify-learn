@@ -2,8 +2,9 @@
 (function(){
 'use strict';
 const D=window.__COURSE;
-const TH=window.__THEME||{};   /* optional theme pack (themes/<name>/theme.js): smooth icons + palette. Retro has none. */
-const PL=Object.assign({grid:'#c4e8ff',axis:'#40527a',ink:'#12213f',series:['#e63946','#1f7fd1','#12213f'],at:'#e63946',bw:3,mw:3,lw:4,font:'monospace',conf:['#e63946','#2a9df4','#ffd23f','#fff','#12213f']},TH.palette||{});
+const TH=window.__THEME;   /* theme.js: icons + plot line widths. Colours are CSS tokens, so a light/dark switch needs no redraw. */
+const tok=n=>'var(--'+n+')';
+const PL=Object.assign({grid:tok('g-grid'),axis:tok('g-axis'),ink:tok('g-ink'),halo:tok('g-halo'),at:tok('g-s0'),series:[0,1,2].map(i=>tok('g-s'+i))},TH.palette);
 const SLUG=(D.slug||D.title||'course').toString().toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40);
 const KEY='gamify_learn_'+SLUG+'_v1';
 let S={xp:0,streak:0,last:'',ans:{},cards:{},done:{},dumps:{},hooks:{},badges:{},calm:false,sfx:false,tmin:D.focus_minutes||15,combo:0,best:0,raids:0,seen:false,solves:{},spot:{},unlockAll:false,pos:{},rv:{},wu:{},cd:{},swipe:true,lastq:null};
@@ -19,14 +20,8 @@ const dnum=s=>Math.floor(new Date(s+'T00:00:00').getTime()/864e5);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* math: $...$ inline and $$...$$ display, drawn by KaTeX (build.py inlines KaTeX only when a course uses math).
    Colour macros: \cA{..} to \cF{..} use the same six colours as the decode step; \hl{..} highlights. */
-const MJ=[null,null];
-function mathMacros(dark){
-  const k=dark?1:0;if(MJ[k])return MJ[k];
-  const probe=document.createElement('div');probe.className=dark?'fbox':'';probe.style.cssText='position:absolute;visibility:hidden;left:-999px';document.body.appendChild(probe);
-  const col=[];for(let i=0;i<6;i++){const b=document.createElement('b');b.className='k'+i;probe.appendChild(b);const c=(getComputedStyle(b).color.match(/\d+/g)||[0,0,0]).slice(0,3);col.push('#'+c.map(n=>(+n).toString(16).padStart(2,'0')).join(''))}
-  probe.remove();
-  const m={};'ABCDEF'.split('').forEach((L,i)=>{m['\\c'+L]='\\textcolor{'+col[i].slice(1)+'}{#1}'});
-  m['\\hl']='\\colorbox{fff0a8}{$#1$}';
+const MACROS=(()=>{
+  const m={'\\hl':'\\htmlClass{hl}{\\colorbox{white}{$#1$}}'};'ABCDEF'.split('').forEach((L,i)=>{m['\\c'+L]='\\htmlClass{k'+i+'}{#1}'});
   /* short names for the maths a course keeps writing: sets, norms, derivatives, probability, linear algebra */
   const sh={R:'\\mathbb{R}',N:'\\mathbb{N}',Z:'\\mathbb{Z}',Q:'\\mathbb{Q}',C:'\\mathbb{C}',E:'\\mathbb{E}',T:'^{\\top}',inv:'^{-1}',dd:'\\,\\mathrm{d}',given:'\\mid',
     abs:'\\left|#1\\right|',norm:'\\left\\lVert #1\\right\\rVert',set:'\\left\\{#1\\right\\}',ip:'\\left\\langle #1,#2\\right\\rangle',
@@ -34,11 +29,11 @@ function mathMacros(dark){
     Var:'\\operatorname{Var}',Cov:'\\operatorname{Cov}',tr:'\\operatorname{tr}',rank:'\\operatorname{rank}',diag:'\\operatorname{diag}',sign:'\\operatorname{sign}',
     argmax:'\\operatorname*{arg\\,max}',argmin:'\\operatorname*{arg\\,min}'};
   Object.keys(sh).forEach(k=>{m['\\'+k]=sh[k]});
-  return MJ[k]=m;
-}
-function mathR(tex,display,dark){
+  return m;
+})();
+function mathR(tex,display){
   if(!window.katex)return '<code>'+esc(tex)+'</code>';
-  try{return katex.renderToString(tex,{displayMode:!!display,throwOnError:false,strict:false,output:'html',macros:Object.assign({},mathMacros(!!dark))})}
+  try{return katex.renderToString(tex,{displayMode:!!display,throwOnError:false,strict:false,trust:c=>c.command==='\\htmlClass'||c.command==='\\htmlStyle',output:'html',macros:Object.assign({},MACROS)})}
   catch(e){return '<code>'+esc(tex)+'</code>'}
 }
 function fmt(s){
@@ -58,29 +53,8 @@ function fmt(s){
 const hasMath=s=>/\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)/.test(String(s).replace(/\\\$/g,'\u0003'));
 const fmtF=s=>String(s==null?'':s).replace(/\[\[(\d)\|([^\]]+)\]\]/g,'<b class="k$1">$2</b>');
 
-/* ---------- pixel icons ---------- */
-const PAL={r:'#e63946',R:'#a4161a',w:'#ffffff',y:'#ffd23f',o:'#ff8a3d',b:'#2a9df4',B:'#1769ab',n:'#12213f',c:'#8fe3ff',g:'#1a9a5f'};
-const BM={
- heart:['.rr..rr.','rwrrrrrr','rrrrrrrr','rrrrrrrr','.rrrrrr.','..rrrr..','...rr...'],
- star:['....y....','....y....','...yyy...','yyyyyyyyy','.yyyyyyy.','..yyyyy..','..yyyyy..','.yyy.yyy.','.yy...yy.'],
- flame:['....o...','...oo...','...ooo..','..ooooo.','.ooyyooo','.oyyyyoo','.oyyyyoo','..oyyoo.','...oo...'],
- coin:['..yyyy..','.yyooyy.','yyoyyoyy','yyoyyoyy','yyoyyoyy','yyoyyoyy','.yyooyy.','..yyyy..'],
- trophy:['yyyyyyyyy','y.yyyyy.y','y.yyyyy.y','.yyyyyyy.','..yyyyy..','...yyy...','....y....','...ooo...','..ooooo..'],
- boss:['r.........r','rr.......rr','.rrrrrrrrr.','rrrwwrwwrrr','rrrwnrwnrrr','rrrrrrrrrrr','rrnnnnnnnrr','.rrwrwrwrr.','..rr...rr..'],
- hero:['..nnnn..','.nrrrrn.','nrrrrrrn','.nwnnwn.','..nrrn..','.bbbbbb.','b.bbbb.b','..b..b..','.nn..nn.'],
- book:['.bbbbbbb.','bwwwbcccb','bwwwbcccb','bwwwbcccb','bwwwbcccb','bwwwbcccb','.bbbbbbb.'],
- bolt:['...yy','..yy.','.yy..','yyyyy','..yy.','.yy..','yy...'],
- sword:['......rr','.....rrr','....rrr.','n..rrr..','nn.rr...','.nnr....','..nn....','.n.nn...'],
- skull:['.wwwww.','wwwwwww','wnwwwnw','wnwwwnw','wwwnwww','.wwwww.','.w.w.w.'],
- flag:['nrrrr','nrrrr','nrrr.','n....','n....','n....','n....']
-};
-function icon(name,px){
-  if(TH.icons&&TH.icons[name])return TH.icons[name](px||3);
-  const rows=BM[name];if(!rows)return '';px=px||3;
-  const w=Math.max(...rows.map(r=>r.length));let rects='';
-  rows.forEach((r,y)=>{[...r].forEach((ch,x)=>{if(ch!=='.')rects+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+PAL[ch]+'"/>'})});
-  return '<svg class="ic" width="'+w*px+'" height="'+rows.length*px+'" viewBox="0 0 '+w+' '+rows.length+'" shape-rendering="crispEdges" aria-hidden="true">'+rects+'</svg>';
-}
+const icon=(name,px)=>TH.icons[name](px||3);
+const sprites=(...l)=>'<div class="sprites l">'+l.map(([n,p])=>icon(n,p)).join('')+'</div>';
 
 /* ---------- normalise course ---------- */
 const QUESTS=D.quests||[];const BANK={},CARDS={};
@@ -151,6 +125,11 @@ const toasts=document.getElementById('toasts');
 if(S.calm)document.body.classList.add('calm');
 const lvl=()=>Math.floor(S.xp/100)+1;
 let where='MAP';
+const SUN='<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.6"/><path d="M7.2 0h1.6v2.6H7.2zM7.2 13.4h1.6V16H7.2zM0 7.2h2.6v1.6H0zM13.4 7.2H16v1.6h-2.6zM1.8 2.9l1.1-1.1 1.8 1.8-1.1 1.1zM11.3 12.4l1.1-1.1 1.8 1.8-1.1 1.1zM1.8 13.1l1.8-1.8 1.1 1.1-1.8 1.8zM11.3 3.6l1.8-1.8 1.1 1.1-1.8 1.8z"/></svg>',
+ MOON='<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.2 1A7 7 0 1 0 15 9.8 6 6 0 0 1 6.2 1z"/></svg>';
+const isDark=()=>document.documentElement.dataset.mode==='dark';
+function setMode(m){window.__MODE(m);renderHud()}
+window.__HUD=()=>renderHud();
 function renderHud(){
   const seg=Math.floor((S.xp%100)/10);
   hud.innerHTML='<span class="brand" data-a="map">'+icon('hero',2)+'<span>'+esc(D.title)+'</span></span><span class="where">'+esc(where)+'</span><span class="sp"></span>'+
@@ -158,12 +137,13 @@ function renderHud(){
    '<span class="stat">'+icon('bolt',2)+'LV <b>'+lvl()+'</b></span><span class="xpbar" title="'+(S.xp%100)+' / 100 XP to next level">'+Array.from({length:10},(_,i)=>'<i class="'+(i<seg?'on':'')+'"></i>').join('')+'</span>'+
    '<span class="stat">'+icon('coin',2)+'<b>'+S.xp+'</b></span><span class="stat">'+icon('flame',2)+'<b>'+S.streak+'</b></span>'+
    '<button class="hbtn'+(timerRun?' on':'')+'" data-a="timer" title="Focus timer (T)">'+(timerRun?'FOCUS ':'TIMER ')+tFmt()+'</button>'+
-   '<button class="hbtn" data-a="gloss" title="Glossary (G)">GLOSS</button><button class="hbtn" data-a="menu" title="Settings">MENU</button>';
+   '<button class="hbtn" data-a="mode" title="Light or dark" aria-label="Switch to '+(isDark()?'light':'dark')+' mode">'+(isDark()?SUN:MOON)+'</button><button class="hbtn" data-a="gloss" title="Glossary (G)">GLOSS</button><button class="hbtn" data-a="menu" title="Settings">MENU</button>';
+  document.documentElement.style.setProperty('--hud',hud.offsetHeight+'px');
 }
 hud.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
-  if(k==='map')go({v:'map'});else if(k==='timer')tToggle();else if(k==='gloss')glToggle(true);else if(k==='menu')menu();});
+  if(k==='map')go({v:'map'});else if(k==='timer')tToggle();else if(k==='mode')setMode(isDark()?'light':'dark');else if(k==='gloss')glToggle(true);else if(k==='menu')menu();});
 function toast(msg,cls){const t=document.createElement('div');t.className='toast '+(cls||'');t.textContent=msg;toasts.appendChild(t);setTimeout(()=>t.remove(),2600)}
-function confetti(n){if(S.calm)return;const cols=PL.conf;for(let i=0;i<(n||40);i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%cols.length];c.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),2200)}}
+function confetti(n){if(S.calm)return;const cols=PL.conf;for(let i=0;i<(n||40);i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=tok(cols[i%cols.length]);c.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),2200)}}
 function touch(){const t=today();if(S.last!==t){S.streak=(S.last&&dnum(t)-dnum(S.last)===1)?S.streak+1:1;S.last=t;if(S.streak>=3)award('streak3');if(S.streak>=7)award('streak7')}}
 function addXP(n,why){
   if(!n)return;touch();const before=lvl();S.xp+=n;save();renderHud();toast('+'+n+' XP  '+why);
@@ -220,25 +200,22 @@ function breakScreen(){
 }
 
 /* ---------- menu / settings ---------- */
+const onoff=(label,key)=>'<div class="row2"><span>'+label+'</span><button class="btn sm2 ghost" data-sw="'+key+'">'+(S[key]?'ON':'OFF')+'</button></div>';
 function menu(){
   const o=overlay('<div class="panel menu"><h2>Settings</h2>'+
-   '<div class="row2"><span>Sound effects (8-bit beeps)</span><button class="btn sm2 ghost" data-m="sfx">'+(S.sfx?'ON':'OFF')+'</button></div>'+
-   '<div class="row2"><span>Calm mode (no motion, no sound)</span><button class="btn sm2 ghost" data-m="calm">'+(S.calm?'ON':'OFF')+'</button></div>'+
-   '<div class="row2"><span>Swipe sideways to go next / back (turn off if it ever fires by mistake)</span><button class="btn sm2 ghost" data-m="swipe">'+(S.swipe?'ON':'OFF')+'</button></div>'+
+   '<div class="row2"><span>Look</span><span>'+['system','light','dark'].map(m=>'<button class="btn sm2 '+(window.__MODE()===m?'blue':'ghost')+'" data-mode="'+m+'">'+m+'</button>').join(' ')+'</span></div>'+
+   onoff('Sound effects (8-bit beeps)','sfx')+onoff('Calm mode (no motion, no sound)','calm')+onoff('Swipe sideways to go next / back (turn off if it ever fires by mistake)','swipe')+onoff('Unlock every quest (skips the one-direction path)','unlockAll')+
    '<div class="row2"><span>Focus block length</span><span><button class="btn sm2 ghost" data-m="t10">10</button> <button class="btn sm2 ghost" data-m="t15">15</button> <button class="btn sm2 ghost" data-m="t25">25</button> min</span></div>'+
-   '<div class="row2"><span>Unlock every quest (skips the one-direction path)</span><button class="btn sm2 ghost" data-m="unlock">'+(S.unlockAll?'ON':'OFF')+'</button></div>'+
    '<div class="row2"><span>Save file (progress lives in this browser)</span><span><button class="btn sm2 blue" data-m="exp">EXPORT</button> <button class="btn sm2 ghost" data-m="imp">IMPORT</button></span></div>'+
    '<div class="row2"><span>How this works + the research</span><button class="btn sm2 ghost" data-m="about">OPEN</button></div>'+
    '<div class="row2"><span>Start over</span><button class="btn sm2" data-m="reset">RESET</button></div>'+
    '<p style="margin-top:14px"><button class="btn" data-x>CLOSE</button></p></div>');
-  o.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
-    if(m==='sfx'){S.sfx=!S.sfx;save();b.textContent=S.sfx?'ON':'OFF';SND.ok()}
-    else if(m==='calm'){S.calm=!S.calm;document.body.classList.toggle('calm',S.calm);save();b.textContent=S.calm?'ON':'OFF'}
-    else if(m==='swipe'){S.swipe=!S.swipe;save();b.textContent=S.swipe?'ON':'OFF'}
+  o.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-sw],[data-mode]');if(!b)return;const m=b.dataset.m,sw=b.dataset.sw;
+    if(b.dataset.mode){setMode(b.dataset.mode);$$(o,'[data-mode]').forEach(x=>{x.classList.toggle('blue',x===b);x.classList.toggle('ghost',x!==b)})}
+    else if(sw){S[sw]=!S[sw];save();b.textContent=S[sw]?'ON':'OFF';SND.ok();document.body.classList.toggle('calm',S.calm);if(sw==='unlockAll'&&V.v==='map')render()}
     else if(/^t\d+$/.test(m)){S.tmin=+m.slice(1);tLeft=S.tmin*60;save();renderHud();toast('Focus block: '+S.tmin+' min')}
     else if(m==='exp'){const blob=new Blob([JSON.stringify({key:KEY,state:S},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=SLUG+'-progress.json';a.click()}
     else if(m==='imp'){const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);Object.assign(S,j.state||j);save();location.reload()}catch(err){toast('That file is not a progress file')}};r.readAsText(f.files[0])};f.click()}
-    else if(m==='unlock'){S.unlockAll=!S.unlockAll;save();b.textContent=S.unlockAll?'ON':'OFF';if(V.v==='map')render()}
     else if(m==='about'){o.remove();about()}
     else if(m==='reset'){if(confirm('Delete all progress in this browser?')){try{localStorage.removeItem(KEY)}catch(err){}location.reload()}}
   });
@@ -281,7 +258,7 @@ function rTitle(){
   const lq=S.lastq&&QUESTS[S.lastq.q],resume=lq&&!S.done[lq.id]&&isStarted(lq)?{q:S.lastq.q,i:resumeAt(lq)}:null;
   root.innerHTML='<div class="panel title"><div class="sprites">'+icon('hero',8)+icon('star',8)+icon('boss',6)+'</div>'+
    '<div class="logo">'+esc(D.title)+'</div><div class="sub">'+fmt(D.subtitle||'A game-style study run. Short quests, instant feedback, spaced review.')+'</div>'+
-   '<div class="row" style="justify-content:center"><button class="btn big" data-a="start">'+(resume?'CONTINUE: <span class="ut">Quest '+(resume.q+1)+', step '+(resume.i+1)+'</span>':started?'CONTINUE':'START GAME')+'</button>'+(resume?'<button class="btn ghost" data-a="map">WORLD MAP</button>':'')+'<button class="btn ghost" data-a="about">HOW IT WORKS</button></div>'+
+   '<div class="row"><button class="btn big" data-a="start">'+(resume?'CONTINUE: <span class="ut">Quest '+(resume.q+1)+', step '+(resume.i+1)+'</span>':started?'CONTINUE':'START GAME')+'</button>'+(resume?'<button class="btn ghost" data-a="map">WORLD MAP</button>':'')+'<button class="btn ghost" data-a="about">HOW IT WORKS</button></div>'+
    '<div class="press">'+(started?'WELCOME BACK':'PRESS START')+'</div></div>';
   root.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;SND.click();const k=a.dataset.a;if(k==='start')go(resume?{v:'quest',q:resume.q,i:resume.i}:{v:'map'});else if(k==='map')go({v:'map'});else about()};
 }
@@ -302,7 +279,7 @@ function rMap(){
   const cards=QUESTS.map((q,i)=>{const st=qStats(q),lock=isLocked(i);const stars=questDone(q)?(st.n&&st.first===st.n?3:st.acc>=.7?2:1):0;
     const at=resumeAt(q),begun=isStarted(q),n=q.steps.length;
     const btns=lock?'':(begun?'<button class="btn sm2" data-go="'+i+'" data-at="'+at+'">CONTINUE  <span class="ut">step '+(at+1)+' of '+n+'</span></button><button class="btn ghost sm2" data-go="'+i+'" data-at="0">START OVER</button>':'<button class="btn sm2" data-go="'+i+'" data-at="0">'+(questDone(q)?'REPLAY':'START')+'</button>');
-    return '<div class="qc'+(questDone(q)?' done':'')+(lock?' locked':'')+(begun&&!questDone(q)?' begun':'')+(nb.q&&nb.q.id===q.id?' rec':'')+'" data-q="'+i+'"><span class="w">WORLD '+esc(q.world)+(lock?'  LOCKED':'')+'</span>'+(q.source?'<div class="src">'+srcText(q.source)+'</div>':'')+'<h3>'+esc(q.title)+'</h3>'+(q.question?'<div class="qs">? '+fmt(q.question)+'</div>':'')+'<div class="stars">'+[1,2,3].map(k=>icon('star',3).replace('<svg','<svg style="opacity:'+(k<=stars?1:.2)+'"')).join('')+'</div><div class="m">'+q.minutes+' min  |  '+n+' screens  |  '+q.quiz.length+' quiz Qs</div><div class="pb"><i style="width:'+(begun&&!questDone(q)?Math.round(100*at/(n-1)):questDone(q)?100:0)+'%"></i></div><div class="qbtns">'+btns+'</div></div>'}).join('');
+    return '<div class="qc'+(questDone(q)?' done':'')+(lock?' locked':'')+(begun&&!questDone(q)?' begun':'')+(nb.q&&nb.q.id===q.id?' rec':'')+'" data-q="'+i+'"><span class="w">WORLD '+esc(q.world)+(lock?'  LOCKED':'')+'</span>'+(q.source?'<div class="src">'+srcText(q.source)+'</div>':'')+'<h3>'+esc(q.title)+'</h3>'+(q.question?'<div class="qs">? '+fmt(q.question)+'</div>':'')+'<div class="stars">'+[1,2,3].map(k=>'<span'+(k<=stars?'':' class="off"')+'>'+icon('star',3)+'</span>').join('')+'</div><div class="m">'+q.minutes+' min  |  '+n+' screens  |  '+q.quiz.length+' quiz Qs</div><div class="pb"><i style="width:'+(begun&&!questDone(q)?Math.round(100*at/(n-1)):questDone(q)?100:0)+'%"></i></div><div class="qbtns">'+btns+'</div></div>'}).join('');
   const bd=Object.keys(BADGES).map(k=>'<div class="bd'+(S.badges[k]?'':' lock')+'">'+icon(BADGES[k][0],3)+'<span><b>'+BADGES[k][1]+'</b><br>'+BADGES[k][2]+'</span></div>').join('');
   const tree=CONLIST.length?'<div class="panel"><h2>Skill line</h2><p class="mut sm" style="margin-bottom:10px">Every concept, in the order you learn it. Pips fill when you answer questions about it correctly across different quests: that is the relearning.</p><div class="tree">'+CONLIST.map(c=>{const mp=mastery(c.id);return '<span class="cn m'+mp+'" title="Taught in quest '+(c.quest+1)+'"><b>'+esc(c.name)+'</b><span class="pips">'+[0,1,2].map(k=>'<i class="pp'+(k<mp?' on':'')+'"></i>').join('')+'</span></span>'}).join('')+'</div></div>':'';
   root.innerHTML='<div class="panel"><div class="chips"><span class="chip r">WORLD MAP</span></div><h1>'+esc(D.title)+'</h1><p class="mut" style="margin-top:8px">'+fmt(D.subtitle||'')+'</p>'+track(-1)+
@@ -323,17 +300,17 @@ let gated=false,reveals=[],shown=0;
 function rQuest(){
   const q=QUESTS[V.q],s=q.steps[V.i];where='Q'+q.n+'  '+(V.i+1)+'/'+q.steps.length;
   gated=false;
-  const chip=({mission:'MISSION',predict:'PREDICT',idea:'LEARN',decode:'DECODER',worked:'WORKED EXAMPLE',lab:'LAB',figure:'FIGURE',dump:'RECALL',question:'QUIZ',cards:'FLASHCARDS',recap:'RECAP',html:'LEARN',warmup:'WARM-UP',flow:'FLOW',compare:'COMPARE',solve:'YOUR TURN',code:'CODE'})[s.t]||'STEP';
+  const chip=({mission:'MISSION',predict:'PREDICT',idea:'LEARN',decode:'DECODER',worked:'WORKED EXAMPLE',lab:'LAB',figure:'FIGURE',dump:'RECALL',question:'QUIZ',cards:'FLASHCARDS',recap:'RECAP',html:'LEARN',warmup:'WARM-UP',flow:'FLOW',compare:'COMPARE',solve:'YOUR TURN',code:'CODE',proof:'PROOF',graph:'GRAPH',spot:'FIND THE MISTAKE'})[s.t]||'STEP';
   const where2=s.t==='question'?null:(s.source||((s.t==='mission'||s.t==='recap'||s.t==='warmup'||s.t==='cards')?null:q.source));
   const head='<div class="chips"><span class="chip r">'+chip+'</span><span class="chip">WORLD '+esc(q.world)+'  '+esc(q.title)+'</span>'+(where2?'<span class="chip src" title="Where this comes from">'+srcText(where2)+'</span>':'')+'</div>';
-  const R={mission:sMission,predict:sPredict,idea:sIdea,decode:sDecode,worked:sWorked,lab:sLab,figure:sFigure,dump:sDump,question:sQuestion,cards:sCards,recap:sRecap,html:sHtml,warmup:sWarmup,flow:sFlow,compare:sCompare,solve:sSolve,code:sCode,proof:sProof,graph:sGraph,spot:sSpot}[s.t];
+  const R={mission:sMission,predict:sPredict,idea:sIdea,decode:sDecode,worked:sWorked,lab:sLab,figure:sIdea,dump:sDump,question:sQuestion,cards:sCards,recap:sRecap,html:sHtml,warmup:sWarmup,flow:sFlow,compare:sCompare,solve:sSolve,code:sIdea,proof:sProof,graph:sGraph,spot:sSpot}[s.t];
   if(!R){root.innerHTML='<div class="panel">Unknown step type: '+esc(s.t)+'</div>';return}
   root.innerHTML='<div class="panel">'+head+'<div id="body"></div></div>';
   const body=$(root,'#body');R(body,q,s);
   reveals=collect(body);shown=0;
   /* coming BACK shows the whole page; coming forward or resuming restores what was already revealed (no re-pressing NEXT) */
   const seen=Math.min(reveals.length,V.back?reveals.length:(S.rv[q.id+':'+V.i]||0));
-  for(let k=0;k<seen;k++)turnOn(reveals[k],true);shown=seen;if(V.back)S.rv[q.id+':'+V.i]=reveals.length;
+  for(let k=0;k<seen;k++)turnOn(reveals[k],true);shown=seen;spot(!V.back&&seen?reveals[seen-1].dataset.f:'');if(V.back)S.rv[q.id+':'+V.i]=reveals.length;
   navDraw(q);
   if(/[?&]reveal/.test(location.search)){revealAll();navDraw(q);if(s.t==='question'&&body._pick)body._pick(body._correct)}  /* ?reveal: show everything (screenshots, printing) */
 }
@@ -354,68 +331,69 @@ function next(){
 function prev(){if(V.v!=='quest')return;const q=QUESTS[V.q];if(V.i>0)go({v:'quest',q:V.q,i:V.i-1,back:true})}
 /* gate(on): hold NEXT until the step is done, but only the first time; a step already completed never blocks again */
 function gate(on){gated=on;if(V.v==='quest')navDraw()}
-function turnOn(el,quiet){el.classList.add('on');if(quiet)el.classList.add('nr');(el._with||[]).forEach(x=>{x.classList.add('on');if(quiet)x.classList.add('nr')})}
+/* figures (visual-learn/scripts/figure.py): light up the parts the newest line names, keep the rest visible but quiet */
+function spot(ids){$$(root,'.vf').forEach(v=>{v.classList.toggle('sp',!!ids);
+  $$(v,'[data-p],[data-l]').forEach(e=>{const on=(ids||'').split(' ').includes(e.dataset.p||e.dataset.l);e.classList.toggle('on',on);if(on)e.classList.add('ok')})})}
+document.addEventListener('click',e=>{const l=e.target.closest('.vf.rc [data-l]');if(l)$$(l.closest('.vf'),'[data-l="'+l.dataset.l+'"]').forEach(x=>x.classList.add('ok'))});
+function turnOn(el,quiet){if(!quiet)spot(el.dataset.f);el.classList.add('on');if(quiet)el.classList.add('nr');(el._with||[]).forEach(x=>{x.classList.add('on');if(quiet)x.classList.add('nr')})}
 function revealAll(){reveals.forEach(x=>turnOn(x));shown=reveals.length}
 /* every .rv block is one reveal; inside an illustration, elements marked data-s="1","2",... build up one stage per press */
 function collect(root){const out=[];$$(root,'.rv').forEach(r=>{out.push(r);const L=$$(r,'svg [data-s],.gcap[data-s]');if(!L.length)return;const by={};L.forEach(l=>{(by[l.getAttribute('data-s')]=by[l.getAttribute('data-s')]||[]).push(l)});Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(k=>{const g=by[k];g[0]._with=g.slice(1);out.push(g[0])})});return out}
 
-const li=(arr,cls)=>'<ul class="lines">'+(arr||[]).map(l=>'<li class="rv">'+fmt(l)+'</li>').join('')+'</ul>';
+/* focus: one part id (or several, space separated) per line; the figure spotlights it while that line is the newest */
+const li=(arr,focus)=>(arr||[]).length?'<ul class="lines">'+arr.map((l,i)=>'<li class="rv"'+(focus&&focus[i]?' data-f="'+esc(focus[i])+'"':'')+'>'+fmt(l)+'</li>').join('')+'</ul>':'';
 const co=(cls,label,txt)=>txt?'<div class="co '+cls+' rv"><small>'+label+'</small>'+fmt(txt)+'</div>':'';
-const ex=s=>co('int','INTUITION',s.intuition)+co('sc','SHORTCUT',s.shortcut)+co('chk','SANITY CHECK',s.check);
-function vizHtml(v){
-  if(!v)return '';
-  if(typeof v==='string')return '<div class="vizbox rv">'+v+'</div>';
-  return '';
-}
+const note=(cls,label,html)=>html?'<div class="co '+cls+'"><small>'+label+'</small>'+html+'</div>':'';
+const tail=s=>co('ana','THINK OF IT AS',s.analogy)+co('eg','EXAMPLE',s.example)+co('ana','INTUITION',s.intuition)+co('sc','SHORTCUT',s.shortcut)+co('eg','SANITY CHECK',s.check)+co('keep','KEEP THIS',s.note||s.keep)+co('trap','TRAP',s.trap);
+const head=s=>(s.title?'<h2>'+fmt(s.title)+'</h2>':'')+(s.intro?'<p>'+fmt(s.intro)+'</p>':'');
+/* laptop: text left, figure (or callouts) right; phone: the same pieces in reading order */
+const cols=(a,f,b)=>'<div class="cols'+(f?' fg':a&&b?'':' one')+'"><div class="ca">'+a+'</div><div class="cf">'+f+'</div><div class="cb">'+b+'</div></div>';
+/* the working uses the full width with the reason beside it; a figure, if there is one, sits on the right */
+const work=(main,s)=>{const f=figs(s);return f?cols(main,f,tail(s)):'<div class="cols one">'+main+'<div class="tail">'+tail(s)+'</div></div>'};
+const figs=s=>(s.fig?'<div class="vizbox">'+s.fig+'</div>':'')+[s.viz,s.svg].filter(v=>typeof v==='string').map(v=>'<div class="vizbox rv">'+v+'</div>').join('')+figHtml(s);
 /* one picture (src + caption + credit) or several (images:[{src,caption,credit}]), each revealed in turn; tap a picture to enlarge it */
 function figHtml(s){
   const list=(s.images&&s.images.length)?s.images:(s.src?[s]:[]);
   return list.map(f=>'<figure class="rv"><img src="'+f.src+'" alt="'+esc(f.alt||f.caption||s.title||'figure')+'" data-zoom loading="lazy">'+((f.caption||f.credit)?'<figcaption>'+fmt(f.caption||'')+(f.credit?' <span class="mut credit">('+esc(f.credit)+')</span>':'')+'</figcaption>':'')+'<span class="zhint">tap picture to enlarge</span></figure>').join('');
 }
 const codeHtml=s=>s.code?'<pre class="codeblock rv" tabindex="0" data-noswipe><code>'+esc(s.code)+'</code></pre>':'';
-function sCode(b,q,s){b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+li(s.lines)+codeHtml(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap)+ex(s)}
 document.addEventListener('click',e=>{
   if(V.v!=='quest'||topOverlay())return;
-  const im=e.target.closest('img[data-zoom]'),sv=!im&&e.target.closest('.vizbox svg:not(.plot)');
+  const im=e.target.closest('img[data-zoom]'),sv=!im&&e.target.closest('.vizbox svg:not(.plot,.vf svg)');
   if(im){const o=overlay('<div class="zoombox"><img src="'+im.currentSrc+'" alt="" data-x><p class="mut sm">Pinch to zoom, drag to look around. Tap the picture, outside it, or press Esc to close.</p><button class="btn sm2" data-x>CLOSE</button></div>');o.classList.add('zoomov')}
   else if(sv&&!sv.closest('.lab')){const o=overlay('<div class="zoombox zsvg" data-x>'+sv.outerHTML+'<p class="mut sm">Pinch to zoom. Tap anywhere or press Esc to close.</p><button class="btn sm2" data-x>CLOSE</button></div>');o.classList.add('zoomov')}
 });
 function sMission(b,q){
-  const i=q.n-1,prev=QUESTS[i-1];
-  const taught=[];q.steps.forEach(st=>(st.teaches||[]).forEach(id=>taught.push(id)));
-  const needed=conceptNeeds(q);
-  b.innerHTML=track(i)+'<h1>'+esc(q.title)+'</h1><p class="mut" style="margin:8px 0 14px">'+q.minutes+' min  |  '+q.steps.length+' steps  |  '+q.quiz.length+' quiz questions  |  go at your own pace</p>'+
-   (q.source?'<div class="co src"><small>WHERE THIS COMES FROM</small>'+srcText(q.source,true)+'</div>':'')+
-   (q.question?'<div class="co ana"><small>THE QUESTION THIS QUEST ANSWERS</small>'+fmt(q.question)+'</div>':'')+
-   (prev?'<div class="co say"><small>LAST TIME</small>'+fmt(q.previously||('You finished <b>'+esc(prev.title)+'</b>. This quest builds directly on it.'))+'</div>':'')+
-   (needed.length?'<div class="co eg"><small>YOU WILL USE (FROM EARLIER)</small>'+chips(needed)+'</div>':'')+
-   (taught.length?'<div class="co keep"><small>NEW IN THIS QUEST</small>'+chips(taught)+'</div>':'')+
+  const i=q.n-1,prev=QUESTS[i-1],taught=q.steps.flatMap(st=>st.teaches||[]),needed=conceptNeeds(q);
+  b.innerHTML=track(i)+'<h1>'+esc(q.title)+'</h1><p class="mut" style="margin:8px 0 14px">'+q.minutes+' min  |  '+q.steps.length+' steps  |  '+q.quiz.length+' quiz questions  |  go at your own pace</p>'+cols(
+   note('src','WHERE THIS COMES FROM',q.source&&srcText(q.source,true))+note('ana','THE QUESTION THIS QUEST ANSWERS',q.question&&fmt(q.question))+
+   note('say','LAST TIME',prev&&fmt(q.previously||('You finished <b>'+esc(prev.title)+'</b>. This quest builds directly on it.')))+
+   note('eg','YOU WILL USE (FROM EARLIER)',needed.length&&chips(needed))+note('keep','NEW IN THIS QUEST',taught.length&&chips(taught)),'',
    '<h3>BY THE END YOU CAN...</h3><ul class="lines">'+(q.outcomes||[]).map(o=>'<li>'+fmt(o)+'</li>').join('')+'</ul>'+
-   '<div class="co say"><small>TOO MUCH?</small>Do just the next 3 screens (2 minutes). Starting is the hard part; momentum is free after that.</div>';
+   note('say','TOO MUCH?','Do just the next 3 screens (2 minutes). Starting is the hard part; momentum is free after that.'));
 }
 function sWarmup(b,q){
   const qi=q.n-1,need=new Set(conceptNeeds(q)),pool=[];
   QUESTS.slice(0,qi).forEach(p=>p.quiz.forEach(x=>pool.push(x)));
   const wp=[];pool.forEach(x=>{const a=S.ans[x.id];let k=a?(a.last===false?4:1):2;if((x.concepts||[]).some(c=>need.has(c)))k+=3;for(let j=0;j<k;j++)wp.push(x.id)});
   const pick=[];shuffle(wp).forEach(id=>{if(pick.length<3&&!pick.includes(id))pick.push(id)});
-  if(V.back&&S.wu[q.id]){b.innerHTML='<h2>Warm-up</h2><div class="co keep" style="display:block"><small>WARM-UP DONE</small>You already did this one. Press NEXT.</div>';gate(false);return}
+  if(V.back&&S.wu[q.id]){b.innerHTML='<h2>Warm-up</h2><div class="co keep"><small>WARM-UP DONE</small>You already did this one. Press NEXT.</div>';gate(false);return}
   gate(!S.wu[q.id]);
   b.innerHTML='<h2>Warm-up: pull it from memory</h2><p class="mut">Three quick questions from earlier quests, picked because this quest leans on them. Remembering before you learn keeps old ideas alive. Wrong answers are fine here.</p><div id="wu"></div>';
   let i=0,ok=0;
   (function draw(){
     const box=$(b,'#wu');
-    if(i>=pick.length){box.innerHTML='<div class="co keep" style="display:block"><small>WARM-UP DONE</small>'+ok+' of '+pick.length+' right. The new idea builds on exactly these.</div>';addXP(3+ok,'warm-up');S.wu[q.id]=1;save();gate(false);return}
+    if(i>=pick.length){box.innerHTML='<div class="co keep"><small>WARM-UP DONE</small>'+ok+' of '+pick.length+' right. The new idea builds on exactly these.</div>';addXP(3+ok,'warm-up');S.wu[q.id]=1;save();gate(false);return}
     box.innerHTML='<p class="chip" style="display:inline-block;margin-bottom:10px">'+(i+1)+' / '+pick.length+'</p><div id="wq"></div>';
     bindQuiz($(box,'#wq'),BANK[pick[i]],good=>{if(good)ok++;i++;draw()});
   })();
 }
 function sFlow(b,q,s){
-  const N=s.nodes||[];
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+(s.intro?'<p>'+fmt(s.intro)+'</p>':'')+'<div class="flow">'+N.map((n,i)=>'<div class="fstep rv">'+(i?'<span class="arr"></span>':'')+'<div class="node" style="--c:var(--k'+(i%6)+')"><div class="nl">'+fmt(n.label)+'</div>'+(n.sub?'<div class="ns">'+fmt(n.sub)+'</div>':'')+'</div></div>').join('')+'</div>'+li(s.lines)+vizHtml(s.viz)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
+  b.innerHTML=head(s)+'<div class="flow">'+(s.nodes||[]).map((n,i)=>'<div class="fstep rv">'+(i?'<span class="arr"></span>':'')+'<div class="node" style="--c:var(--k'+(i%6)+')"><div class="nl">'+fmt(n.label)+'</div>'+(n.sub?'<div>'+fmt(n.sub)+'</div>':'')+'</div></div>').join('')+'</div>'+cols(li(s.lines,s.focus),figs(s),tail(s));
 }
 function sCompare(b,q,s){
-  const H=s.headers||['A','B'];
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+(s.intro?'<p>'+fmt(s.intro)+'</p>':'')+'<div class="cmp"><div class="crow chd"><span></span><span>'+fmt(H[0])+'</span><span>'+fmt(H[1])+'</span></div>'+(s.rows||[]).map(r=>'<div class="crow rv"><span class="cl">'+fmt(r[0])+'</span><span>'+fmt(r[1])+'</span><span>'+fmt(r[2])+'</span></div>').join('')+'</div>'+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
+  const row=(r,c)=>'<div class="crow '+c+'"><span class="cl">'+fmt(r[0])+'</span><span>'+fmt(r[1])+'</span><span>'+fmt(r[2])+'</span></div>';
+  b.innerHTML=head(s)+'<div class="cmp">'+row([''].concat(s.headers||['A','B']),'chd')+(s.rows||[]).map(r=>row(r,'rv')).join('')+'</div><div class="tail">'+tail(s)+'</div>';
 }
 /* self-rating after a solution is shown; course.solve_rating:"guide" asks "on my own, or with the answer guide?" */
 function rateHtml(){
@@ -429,87 +407,78 @@ function sSolve(b,q,s){
   hb.onclick=()=>{if(used<Hs.length){$(b,'#hs').insertAdjacentHTML('beforeend','<div class="co say"><small>HINT '+(used+1)+'</small>'+fmt(Hs[used])+'</div>');used++;hb.textContent='HINT ('+(Hs.length-used)+' LEFT)';if(used>=Hs.length)hb.disabled=true}};
   $(b,'[data-k=show]').onclick=e=>{
     e.target.disabled=true;hb.disabled=true;const sol=$(b,'#sol');sol.style.display='block';
-    sol.innerHTML='<ol class="steps">'+(s.steps||[]).map(x=>wstep(x,false)).join('')+'</ol><div class="final">'+fmt(s.answer)+'</div>'+rateHtml();
+    sol.innerHTML='<div class="cols one"><ol class="steps">'+(s.steps||[]).map(x=>wstep(x,false)).join('')+'</ol></div><div class="final">'+fmt(s.answer)+'</div>'+rateHtml();
     $$(sol,'[data-r]').forEach(bt=>bt.onclick=()=>{const r=bt.dataset.r;S.solves[id]={r,h:used};save();addXP(r==='got'?(used?5:8):r==='hint'?4:1,r==='no'?'honest rating':'solved');if(r==='no')toast('Saved. Redo it from the map when ready.');gate(false);$$(sol,'[data-r]').forEach(x=>x.disabled=true)});
   };
 }
 function sPredict(b,q,s){
   const id=q.id+'-p'+V.i;
-  b.innerHTML='<h2>'+fmt(s.prompt)+'</h2><p class="mut">Lock in a guess first (say it out loud or write it). A wrong guess still helps you remember the answer.</p><button class="btn" data-k="lock">LOCKED IN MY GUESS</button><div class="co keep" id="pa" style="display:none"><small>ANSWER</small>'+fmt(s.answer)+'</div>';
-  $(b,'[data-k=lock]').onclick=e=>{e.target.style.display='none';$(b,'#pa').style.display='block';if(!S.hooks[id]){S.hooks[id]=1;addXP(3,'predicted first')}save()};
+  b.innerHTML='<div class="cols"><div class="ca"><h2>'+fmt(s.prompt)+'</h2><p class="mut">Lock in a guess first (say it out loud or write it). A wrong guess still helps you remember the answer.</p><button class="btn" data-k="lock">LOCKED IN MY GUESS</button></div><div class="cb slot" data-wait="Guess first. The answer lands here."></div></div>';
+  $(b,'[data-k=lock]').onclick=e=>{e.target.style.display='none';$(b,'.slot').innerHTML=note('keep','ANSWER',fmt(s.answer));if(!S.hooks[id]){S.hooks[id]=1;addXP(3,'predicted first')}save()};
 }
-function sIdea(b,q,s){
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+li(s.lines)+vizHtml(s.viz)+figHtml(s)+codeHtml(s)+co('ana','THINK OF IT AS',s.analogy)+co('eg','EXAMPLE',s.example)+ex(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
-}
+/* idea, figure and code: lines, pictures, code, callouts */
+function sIdea(b,q,s){b.innerHTML=head(s)+cols(li(s.lines,s.focus),figs(s),codeHtml(s)+tail(s))}
 function mathHtml(h){return String(h).indexOf('$')<0?h:String(h).replace(/\\\$/g,'\u0003').replace(/\$\$([\s\S]+?)\$\$|\$(?!\s)([^$<]*?[^\s$<])\$(?!\d)/g,(m,d,i)=>d!=null?mathR(d,true):mathR(i,false)).replace(/\u0003/g,'$')}
-/* shrink a display formula that is wider than its box (phones); never below 60%, then it scrolls */
-function fitMath(){document.querySelectorAll('.katex-display,.fbox.tex').forEach(function(d){var k=d.querySelector('.katex');if(!k)return;k.style.zoom='';var av=d.clientWidth,w=d.scrollWidth;if(av>0&&w>av+1){k.style.zoom=Math.max(.6,av/w).toFixed(3)}})}
+/* shrink a formula that is wider than its box (phones); never below 60%, then a display formula scrolls */
+function fitMath(){document.querySelectorAll('.katex').forEach(function(k){var d=k.closest('.katex-display,.fbox.tex'),p=d||k.closest('p,li,td,div');if(!p)return;k.style.zoom='';var av=p.clientWidth,w=d?d.scrollWidth:k.offsetWidth;if(av>0&&w>av+1){k.style.zoom=Math.max(.6,av/w).toFixed(3)}})}
 (function(){var t=0,go=function(){cancelAnimationFrame(t);t=requestAnimationFrame(fitMath)};
  var init=function(){if(!document.body)return;new MutationObserver(go).observe(document.body,{childList:true,subtree:true});window.addEventListener('resize',go);window.addEventListener('load',go);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);go()};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();
-function sHtml(b,q,s){b.innerHTML=(s.title?'<h2>'+fmt(s.title)+'</h2>':'')+'<div class="rv">'+mathHtml(s.html)+'</div>'+ex(s)}
-function sFigure(b,q,s){b.innerHTML='<h2>'+fmt(s.title||'')+'</h2>'+li(s.lines)+(s.svg?'<div class="vizbox rv">'+s.svg+'</div>':'')+figHtml(s)+codeHtml(s)+co('ana','THINK OF IT AS',s.analogy)+co('eg','EXAMPLE',s.example)+ex(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap)}
+function sHtml(b,q,s){b.innerHTML=head(s)+'<div class="rv">'+mathHtml(s.html)+'</div><div class="tail">'+tail(s)+'</div>'}
 function sDecode(b,q,s){
-  const fm=s.tex?'<div class="fbox tex" data-noswipe>'+mathR(s.tex,true,true)+'</div>':'<div class="fbox">'+fmtF(s.formula)+'</div>';
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+(s.intro?'<p>'+fmt(s.intro)+'</p>':'')+fm+(s.read?'<p class="mut">Read it aloud: '+fmt(s.read)+'</p>':'')+
+  const f=figs(s);
+  b.innerHTML=head(s)+(s.tex?'<div class="fbox tex" data-noswipe>'+mathR(s.tex,true)+'</div>':'<div class="fbox">'+fmtF(s.formula)+'</div>')+(s.read?'<p class="mut">Read it aloud: '+fmt(s.read)+'</p>':'')+
    '<div class="syms">'+(s.parts||[]).map((p,i)=>'<div class="sy rv" style="--c:var(--k'+(i%6)+')"><div class="g">'+(hasMath(p.sym)?fmt(p.sym):fmtF(p.sym))+'</div><div><div class="nm">'+fmt(p.name)+'</div><div>'+fmt(p.plain)+'</div>'+(p.effect?'<div class="ef">'+fmt(p.effect)+'</div>':'')+'</div></div>').join('')+'</div>'+
-   vizHtml(s.viz)+figHtml(s)+ex(s)+co('keep','KEEP THIS',s.note||s.keep)+co('trap','TRAP',s.trap);
+   (f?cols('',f,tail(s)):'<div class="tail">'+tail(s)+'</div>');
 }
 /* a worked / solved step: label, the working (text or $math$, a string or a list of lines), WHY it is done, optional extra html */
-function wstep(x,rv,wl){
-  const wk=Array.isArray(x.work)?x.work:[x.work==null?'':x.work];
-  const math=wk.some(w=>hasMath(w));
-  return '<li'+(rv?' class="rv"':'')+'><div class="wc"><span class="sl">'+fmt(x.label)+'</span><div class="sw'+(math?' mth':'')+'">'+(math?wk.map(w=>'<div class="wr">'+fmt(w)+'</div>').join(''):fmtF(fmt(wk.join(' '))))+'</div>'+
-   (x.why?'<div class="wy"><small>'+(wl||'WHY')+'</small><span>'+fmt(x.why)+'</span></div>':'')+(x.html||'')+'</div></li>';
-}
-function sWorked(b,q,s){
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2><div class="prob">'+fmt(s.problem)+'</div><ol class="steps">'+(s.steps||[]).map(x=>wstep(x,true)).join('')+'</ol>'+
-   '<div class="final rv">'+fmt(s.answer)+'</div>'+vizHtml(s.viz)+ex(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
-}
-function sFigureLab(){}
+const wy=(cls,label,html)=>'<div class="wy '+cls+'"><small>'+label+'</small><span>'+html+'</span></div>';
+const wlines=w=>(Array.isArray(w)?w:[w==null?'':w]).map(x=>'<div class="wr">'+fmt(x)+'</div>').join('');
+/* the working of one line: typeset if it holds maths, else in the code font */
+function swork(x){const wk=Array.isArray(x.work)?x.work:[x.work==null?'':x.work];return wk.some(hasMath)?'<div class="sw mth">'+wlines(wk)+'</div>':'<div class="sw">'+fmtF(fmt(wk.join(' ')))+'</div>'}
+function wstep(x,rv,label){return '<li'+(rv?' class="rv"':'')+'><div class="wc"><span class="sl">'+fmt(x.label)+'</span>'+swork(x)+(x.why?wy('',label||'WHY',fmt(x.why)):'')+(x.html||'')+'</div></li>'}
+function sWorked(b,q,s){b.innerHTML=head(s)+work('<div class="prob">'+fmt(s.problem)+'</div><ol class="steps">'+(s.steps||[]).map(x=>wstep(x,true)).join('')+'</ol><div class="final rv">'+fmt(s.answer)+'</div>',s)}
 
 /* ---------- maths steps: proof, graph, spot (find the mistake) ---------- */
 const PROOF_KIND={direct:'DIRECT PROOF',contradiction:'PROOF BY CONTRADICTION',induction:'PROOF BY INDUCTION',cases:'PROOF BY CASES',contrapositive:'PROOF BY CONTRAPOSITIVE',construction:'CONSTRUCTION',derivation:'DERIVATION'};
 /* proof: claim, optional given, the plan in one sentence, then every line with the REASON it is allowed; ends with the conclusion and a QED box */
 function sProof(b,q,s){
   const kind=PROOF_KIND[s.kind]||(s.kind?String(s.kind).toUpperCase():'PROOF');
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2><div class="prob"><small class="pk">'+esc(kind)+'</small>'+(s.given?'<div><b>Given:</b> '+fmt(s.given)+'</div>':'')+'<div><b>Claim:</b> '+fmt(s.claim)+'</div></div>'+
-   co('ana','THE PLAN IN ONE SENTENCE',s.plan)+
-   '<ol class="steps proof">'+(s.steps||[]).map(x=>wstep(Object.assign({},x,{why:x.why||x.reason}),true,'REASON')).join('')+'</ol>'+
-   '<div class="final qed rv">'+fmt(s.conclusion||'This is exactly what we wanted to show.')+' <span class="qedbox">&#8718;</span></div>'+ex(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
+  b.innerHTML=head(s)+work('<div class="prob"><small class="pk">'+esc(kind)+'</small>'+(s.given?'<div><b>Given:</b> '+fmt(s.given)+'</div>':'')+'<div><b>Claim:</b> '+fmt(s.claim)+'</div></div>'+
+   co('ana','THE PLAN IN ONE SENTENCE',s.plan)+'<ol class="steps">'+(s.steps||[]).map(x=>wstep(Object.assign({},x,{why:x.why||x.reason}),true,'REASON')).join('')+'</ol>'+
+   '<div class="final qed rv">'+fmt(s.conclusion||'This is exactly what we wanted to show.')+' <span class="qedbox">&#8718;</span></div>',s);
 }
 /* spot: a worked solution with a planted mistake. Tap the line you think is wrong; the engine tells you why that line is right or wrong */
 function sSpot(b,q,s){
   const id=q.id+'-x'+V.i,st=s.steps||[],need=st.filter(x=>x.wrong).length||1,found=new Set();let tries=0;
   const prior=S.spot[id],done0=!!prior;gate(!done0);
-  const lineHtml=(x,i)=>{const wk=Array.isArray(x.work)?x.work:[x.work==null?'':x.work],math=wk.some(w=>hasMath(w));
-    return '<li class="sp" data-i="'+i+'" tabindex="0" role="button"><div class="wc"><span class="sl">'+fmt(x.label||('Line '+(i+1)))+'</span><div class="sw'+(math?' mth':'')+'">'+(math?wk.map(w=>'<div class="wr">'+fmt(w)+'</div>').join(''):fmtF(fmt(wk.join(' '))))+'</div><div class="spf"></div></div></li>'};
-  b.innerHTML='<h2>'+fmt(s.title||'Find the mistake')+'</h2><div class="prob">'+fmt(s.problem)+'</div><p class="mut">'+fmt(s.intro||(need>1?'This solution has '+need+' mistakes. Tap each line you think is wrong.':'This solution has ONE mistake. Tap the line you think is wrong. Say why before you tap.'))+'</p><ol class="steps spot">'+st.map(lineHtml).join('')+'</ol><div id="spo"></div><div class="row"><button class="btn ghost sm2" data-k="show">SHOW ME THE MISTAKE</button></div>';
+  const lineHtml=(x,i)=>'<li class="sp" data-i="'+i+'" tabindex="0" role="button"><div class="wc"><span class="sl">'+fmt(x.label||('Line '+(i+1)))+'</span>'+swork(x)+'<div class="spf"></div></div></li>';
+  b.innerHTML='<h2>'+fmt(s.title||'Find the mistake')+'</h2><div class="prob">'+fmt(s.problem)+'</div><p class="mut">'+fmt(s.intro||(need>1?'This solution has '+need+' mistakes. Tap each line you think is wrong.':'This solution has ONE mistake. Tap the line you think is wrong. Say why before you tap.'))+'</p><div class="cols one"><ol class="steps">'+st.map(lineHtml).join('')+'</ol></div><div id="spo"></div><div class="row"><button class="btn ghost sm2" data-k="show">SHOW ME THE MISTAKE</button></div>';
   const lis=$$(b,'li.sp'),out=$(b,'#spo');
-  function mark(i,good,quiet){
+  function mark(i){
     const x=st[i],li=lis[i],f=$(li,'.spf');li.classList.add(x.wrong?'bad':'fine');
-    f.innerHTML=x.wrong?'<div class="wy bad"><small>THE MISTAKE</small><span>'+fmt(x.mistake||x.why||'This line breaks a rule.')+'</span></div>'+(x.fix?'<div class="wy fixd"><small>CORRECT LINE</small><span>'+(Array.isArray(x.fix)?x.fix:[x.fix]).map(w=>'<div class="wr">'+fmt(w)+'</div>').join('')+'</span></div>':''):'<div class="wy"><small>THIS LINE IS FINE</small><span>'+fmt(x.why||'Nothing wrong here: it follows from the line before.')+'</span></div>';
+    f.innerHTML=x.wrong?wy('bad','THE MISTAKE',fmt(x.mistake||x.why||'This line breaks a rule.'))+(x.fix?wy('fixd','CORRECT LINE',wlines(x.fix)):''):wy('','THIS LINE IS FINE',fmt(x.why||'Nothing wrong here: it follows from the line before.'));
     if(x.wrong)found.add(i);
   }
   function finish(quiet){
     gate(false);$$(b,'li.sp').forEach(l=>l.classList.add('locked'));$(b,'[data-k=show]').style.display='none';
-    out.innerHTML='<div class="final">'+fmt(s.answer||'Mistake found.')+'</div>'+(s.lesson?'<div class="co keep"><small>KEEP THIS</small>'+fmt(s.lesson)+'</div>':'');
+    out.innerHTML='<div class="final">'+fmt(s.answer||'Mistake found.')+'</div>'+note('keep','KEEP THIS',s.lesson&&fmt(s.lesson));
     if(!quiet&&!S.spot[id]){S.spot[id]={t:tries};addXP(tries===0?8:tries===1?5:3,tries===0?'spotted it first try':'spotted it');save()}
   }
-  if(done0){st.forEach((x,i)=>{if(x.wrong)mark(i,true,true)});finish(true);return}
+  if(done0){st.forEach((x,i)=>{if(x.wrong)mark(i)});finish(true);return}
   function pick(i){
     if(lis[i].classList.contains('bad')||lis[i].classList.contains('fine'))return;
-    if(st[i].wrong){SND.ok();mark(i,true);if(found.size>=need)finish(false);else out.innerHTML='<div class="co say"><small>'+found.size+' OF '+need+' FOUND</small>Keep going: there is another one.</div>'}
-    else{tries++;SND.bad();S.combo=0;mark(i,false);out.innerHTML='<div class="co say"><small>NOT THAT ONE</small>That line is correct (read the note under it). Try another line.</div>'}
+    if(st[i].wrong){SND.ok();mark(i);if(found.size>=need)finish(false);else out.innerHTML='<div class="co say"><small>'+found.size+' OF '+need+' FOUND</small>Keep going: there is another one.</div>'}
+    else{tries++;SND.bad();S.combo=0;mark(i);out.innerHTML='<div class="co say"><small>NOT THAT ONE</small>That line is correct (read the note under it). Try another line.</div>'}
   }
   lis.forEach((l,i)=>{l.onclick=()=>pick(i);l.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();pick(i)}}});
-  $(b,'[data-k=show]').onclick=()=>{tries=Math.max(tries,2);st.forEach((x,i)=>{if(x.wrong&&!found.has(i))mark(i,true)});finish(false)};
+  $(b,'[data-k=show]').onclick=()=>{tries=Math.max(tries,2);st.forEach((x,i)=>{if(x.wrong&&!found.has(i))mark(i)});finish(false)};
 }
 /* graph: a function plot for calculus, algebra and statistics. Curves, points, tangents, secants, shaded areas, Riemann rectangles and
    vertical/horizontal lines, each with a "stage" (1, 2, 3...) so the picture builds one press at a time with a caption per stage */
 let GID=0;
 function graphSvg(G){
-  const W=640,H=340,L=56,B=40,T=14,Rr=16,x0=G.x[0],x1=G.x[1],y0=G.y[0],y1=G.y[1],id='gc'+(++GID),par=G.params||{},names=['x'].concat(Object.keys(par));
+  const W=640,H=350,L=78,B=54,T=14,Rr=24,x0=G.x[0],x1=G.x[1],y0=G.y[0],y1=G.y[1],id='gc'+(++GID),par=G.params||{},names=['x'].concat(Object.keys(par));
   const sx=x=>L+(x-x0)/(x1-x0)*(W-L-Rr),sy=y=>H-B-(y-y0)/(y1-y0)*(H-B-T);
   const col=c=>typeof c==='number'?PL.series[c%PL.series.length]:(c||PL.series[0]);
   const stg=(n,h)=>n?'<g data-s="'+n+'">'+h+'</g>':h;
@@ -533,7 +502,7 @@ function graphSvg(G){
   const clip=' clip-path="url(#'+id+')"',poly=(pts,fill,stroke,w,op)=>'<polygon'+clip+' points="'+pts.map(p=>sx(p[0]).toFixed(1)+','+sy(p[1]).toFixed(1)).join(' ')+'" fill="'+fill+'" fill-opacity="'+(op||.28)+'" stroke="'+(stroke||'none')+'" stroke-width="'+(w||0)+'"/>';
   const line=(ax,ay,bx,by,c,w,dash)=>'<line'+clip+' x1="'+sx(ax).toFixed(1)+'" y1="'+sy(ay).toFixed(1)+'" x2="'+sx(bx).toFixed(1)+'" y2="'+sy(by).toFixed(1)+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';
   const dot=(x,y,c)=>'<circle cx="'+sx(x).toFixed(1)+'" cy="'+sy(y).toFixed(1)+'" r="7" fill="'+c+'" stroke="'+PL.ink+'" stroke-width="'+PL.mw+'"/>';
-  const txt=(x,y,t,c,a)=>'<text x="'+sx(x).toFixed(1)+'" y="'+sy(y).toFixed(1)+'" text-anchor="'+(a||'start')+'" font-size="19" font-family="'+PL.font+'" font-weight="bold" fill="'+c+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+esc(t)+'</text>';
+  const txt=(x,y,t,c,a)=>ptxt(sx(x),sy(y),t,c,a),ptxt=(x,y,t,c,a)=>'<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="'+(a||'start')+'" font-size="19" font-family="'+PL.font+'" font-weight="bold" fill="'+c+'" stroke="'+PL.halo+'" stroke-width="3" paint-order="stroke">'+esc(t)+'</text>';
   const slope=(fi,x)=>{const h=(x1-x0)*1e-5;return (val(fi,x+h)-val(fi,x-h))/(2*h)};
   /* shaded areas and rectangles go first so curves sit on top */
   (G.shades||[]).forEach(sh=>{
@@ -553,17 +522,18 @@ function graphSvg(G){
     g+=stg(s.stage,line(x0,ya+m*(x0-a),x1,ya+m*(x1-a),c,3,'10 6')+dot(a,ya,c)+dot(b,yb,c)+(s.label?txt(b-(x1-x0)*.015,yb+span*.04,s.label,PL.ink,'end'):''))});
   (G.tangents||[]).forEach(t=>{const fi=t.fn||0,a=t.at,ya=val(fi,a),m=slope(fi,a),c=col(t.color!=null?t.color:1);
     g+=stg(t.stage,line(x0,ya+m*(x0-a),x1,ya+m*(x1-a),c,3.5)+dot(a,ya,c)+txt(a+(x1-x0)*.03,ya-span*.07,t.label===false?'':(t.label||'slope = '+(+m.toFixed(2))),PL.ink,'start'))});
+  /* a point label takes the first free corner, so close points stay readable */
+  const used=[],near=(px,py,t)=>{const w=t.length*10.5,at=[['start',-12],['end',-12],['start',27],['end',27]].map(([a,dy])=>({a,x:px+(a==='start'?9:-9),y:py+dy,l:px+(a==='start'?9:-9-w)}));
+    const p=at.find(p=>p.l>L&&p.l+w<W-Rr&&p.y>T+16&&p.y<H-B&&!used.some(u=>Math.abs(u.y-p.y)<20&&p.l<u.l+u.w&&u.l<p.l+w))||at[0];used.push({l:p.l,y:p.y,w});return ptxt(p.x,p.y,t,PL.ink,p.a)};
   (G.points||[]).forEach(p=>{const y=p.y!=null?p.y:val(p.on||0,p.x),c=col(p.color!=null?p.color:0);
-    g+=stg(p.stage,dot(p.x,y,c)+(p.label?txt(p.x+(x1-x0)*.015,y+span*.05,p.label,PL.ink,'start'):''))});
-  (G.texts||[]).forEach(t=>{g+=stg(t.stage,txt(t.x,t.y,t.t,col(t.color!=null?t.color:'#12213f'),t.anchor||'middle'))});
-  g+=(G.xlabel?'<text x="'+((L+W-Rr)/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="19" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(G.xlabel)+'</text>':'')+(G.ylabel?'<text transform="translate(14 '+((T+H-B)/2)+') rotate(-90)" text-anchor="middle" font-size="19" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(G.ylabel)+'</text>':'');
-  return '<svg class="plot gplot" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(G.alt||G.title||'graph')+'">'+g+'</svg>';
+    g+=stg(p.stage,dot(p.x,y,c)+(p.label?near(sx(p.x),sy(y),p.label):''))});
+  (G.texts||[]).forEach(t=>{g+=stg(t.stage,txt(t.x,t.y,t.t,col(t.color!=null?t.color:PL.ink),t.anchor||'middle'))});
+  g+=(G.xlabel?'<text x="'+((L+W-Rr)/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="19" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(G.xlabel)+'</text>':'')+(G.ylabel?'<text transform="translate(20 '+((T+H-B)/2)+') rotate(-90)" text-anchor="middle" font-size="19" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(G.ylabel)+'</text>':'');
+  return '<svg class="plot" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(G.alt||G.title||'graph')+'">'+g+'</svg>';
 }
 function sGraph(b,q,s){
   const caps=s.captions||{},ks=Object.keys(caps).map(Number).sort((a,b)=>a-b);
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+(s.intro?'<p>'+fmt(s.intro)+'</p>':'')+
-   '<div class="vizbox rv gwrap">'+graphSvg(s)+(ks.length?'<div class="gcaps">'+ks.map(k=>'<p class="gcap" data-s="'+k+'"><b class="gn">'+k+'</b> '+fmt(caps[k])+'</p>').join('')+'</div>':'')+'</div>'+
-   li(s.lines)+co('ana','THINK OF IT AS',s.analogy)+ex(s)+co('keep','KEEP THIS',s.keep)+co('trap','TRAP',s.trap);
+  b.innerHTML=head(s)+'<div class="rv">'+cols('','<div class="vizbox">'+graphSvg(s)+'</div>',ks.length?'<div class="gcaps">'+ks.map(k=>'<p class="gcap" data-s="'+k+'"><b class="gn">'+k+'</b> '+fmt(caps[k])+'</p>').join('')+'</div>':'')+'</div>'+cols(li(s.lines),'',tail(s));
 }
 
 /* ---------- lab (sliders + live outputs + plot/svg) ---------- */
@@ -582,20 +552,19 @@ function fnum(v,f){
 function sLab(b,q,s){
   const C=s.controls||[],names=C.map(c=>c.id);const vals={};C.forEach(c=>vals[c.id]=c.value!=null?c.value:c.min);
   const O=(s.outputs||[]).map(o=>Object.assign({},o,{fn:compile(o.expr,names)}));
-  b.innerHTML='<h2>'+fmt(s.title)+'</h2>'+(s.intro?'<p>'+fmt(s.intro)+'</p>':'')+
-   '<div class="lab"><div class="ctls">'+C.map(c=>'<div class="ctl"><label><span>'+fmt(c.label||c.id)+'</span><b data-v="'+c.id+'"></b></label><input type="range" data-id="'+c.id+'" min="'+c.min+'" max="'+c.max+'" step="'+(c.step||1)+'" value="'+vals[c.id]+'"></div>').join('')+
+  b.innerHTML=head(s)+'<div class="lab"><div class="ctls">'+C.map(c=>'<div class="ctl"><label><span>'+fmt(c.label||c.id)+'</span><b data-v="'+c.id+'"></b></label><input type="range" data-id="'+c.id+'" min="'+c.min+'" max="'+c.max+'" step="'+(c.step||1)+'" value="'+vals[c.id]+'"></div>').join('')+
    '<div class="outs">'+O.map((o,i)=>'<div class="out"><span>'+fmt(o.label)+'</span><b data-o="'+i+'"></b></div>').join('')+'</div></div><div class="vizbox" id="lv"></div></div>'+
-   (s.tries&&s.tries.length?'<h3 style="margin-top:12px">TRY THIS</h3><ul class="tries">'+s.tries.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ul>':'')+co('keep','KEEP THIS',s.keep);
+   cols(s.tries&&s.tries.length?'<h3>TRY THIS</h3><ul class="tries">'+s.tries.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ul>':'','',tail(s));
   const lv=$(b,'#lv');
-  const tpl=s.svg?String(s.svg).replace(/\{\{([^}]+)\}\}/g,(m,e)=>'{{'+e+'}}'):null;
-  const tplFns=tpl?[...tpl.matchAll(/\{\{([^}]+)\}\}/g)].map(m=>[m[0],compile(m[1],names)]):[];
+  const tpl=s.svg||'';
+  const tplFns=[...tpl.matchAll(/\{\{([^}]+)\}\}/g)].map(m=>[m[0],compile(m[1],names)]);
   const series=(s.plot&&s.plot.series||[]).map((p,i)=>Object.assign({color:PL.series[i%PL.series.length]},p,{fn:compile(p.expr,names.concat('x'))}));
   function draw(){
     C.forEach(c=>{$(b,'[data-v='+c.id+']').textContent=fnum(+vals[c.id],c.fmt||'')+(c.unit?' '+c.unit:'')});
     O.forEach((o,i)=>{$(b,'[data-o="'+i+'"]').textContent=fnum(o.fn(vals),o.fmt||'')+(o.unit?' '+o.unit:'')});
     let html='';
     if(tpl){let t=tpl;tplFns.forEach(([k,f])=>{const v=f(vals);t=t.split(k).join(isFinite(v)?(+v.toFixed(2)):0)});html+=t}
-    if(series.length)html+=plotSvg(s.plot,series,vals,names);
+    if(series.length)html+=plotSvg(s.plot,series,vals);
     lv.innerHTML=html||'<p class="mut">Move the sliders.</p>';
   }
   $$(b,'input[type=range]').forEach(r=>r.oninput=()=>{vals[r.dataset.id]=+r.value;draw()});
@@ -603,40 +572,32 @@ function sLab(b,q,s){
 }
 function niceStep(raw){if(!(raw>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/e;return (f<=1?1:f<=2?2:f<=5?5:10)*e}
 function axisFmt(v){const a=Math.abs(v);const t=x=>String(+x.toFixed(2));if(a>=1e6)return t(v/1e6)+'M';if(a>=1e4)return t(v/1e3)+'k';if(a>=1e3&&v%1000===0)return t(v/1e3)+'k';return t(v)}
-function plotSvg(P,series,vals,names){
-  const W=640,H=320,L=64,B=44,T=16,Rr=18,x0=P.x[0],x1=P.x[1],N=80;
-  const pts=series.map(se=>{const a=[];for(let i=0;i<=N;i++){const x=x0+(x1-x0)*i/N;const v=Object.assign({},vals,{x});a.push([x,se.fn(v)])}return a});
-  let ymin=P.ymin!=null?P.ymin:Math.min(...pts.flat().map(p=>p[1]).filter(isFinite)),ymax=P.ymax!=null?P.ymax:Math.max(...pts.flat().map(p=>p[1]).filter(isFinite));
-  if(!isFinite(ymin)||!isFinite(ymax)||ymin===ymax){ymin=0;ymax=1}if(P.ymin==null&&ymin>0&&ymin<ymax*.3)ymin=0;
-  const stp=niceStep((ymax-ymin)/4);if(P.ymin==null)ymin=Math.floor(ymin/stp)*stp;if(P.ymax==null)ymax=Math.ceil(ymax/stp)*stp;
-  const sx=x=>L+(x-x0)/(x1-x0)*(W-L-Rr),sy=y=>H-B-(y-ymin)/(ymax-ymin)*(H-B-T);
-  let g='';
-  for(let yv=ymin;yv<=ymax+stp*.001;yv+=stp){const y=sy(yv);g+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-Rr)+'" y2="'+y+'" stroke="'+PL.grid+'" stroke-width="2"/><text x="'+(L-8)+'" y="'+(y+5)+'" text-anchor="end" font-size="15" font-family="'+PL.font+'" fill="'+PL.axis+'">'+axisFmt(yv)+'</text>'}
-  for(let i=0;i<=4;i++){const xv=x0+(x1-x0)*i/4,x=sx(xv);g+='<text x="'+x+'" y="'+(H-B+22)+'" text-anchor="middle" font-size="15" font-family="'+PL.font+'" fill="'+PL.axis+'">'+axisFmt(xv)+'</text>'}
-  g+='<rect x="'+L+'" y="'+T+'" width="'+(W-L-Rr)+'" height="'+(H-B-T)+'" fill="none" stroke="'+PL.ink+'" stroke-width="'+PL.bw+'" rx="'+(PL.bw<3?8:0)+'"/>';
-  series.forEach((se,k)=>{g+='<polyline fill="none" stroke="'+se.color+'" stroke-width="'+PL.lw+'" stroke-linecap="round" stroke-linejoin="round" points="'+pts[k].filter(p=>isFinite(p[1])).map(p=>sx(p[0]).toFixed(1)+','+sy(p[1]).toFixed(1)).join(' ')+'"/>';
-    if(P.at&&vals[P.at]!=null){const xv=Math.min(x1,Math.max(x0,vals[P.at])),yv=se.fn(Object.assign({},vals,{x:xv}));if(isFinite(yv))g+='<rect x="'+(sx(xv)-7)+'" y="'+(sy(yv)-7)+'" width="14" height="14" fill="'+se.color+'" stroke="'+PL.ink+'" stroke-width="'+PL.mw+'" rx="'+(PL.bw<3?7:0)+'"/>'}
-    if(series.length>1&&se.label)g+='<rect x="'+(L+10)+'" y="'+(T+8+k*22)+'" width="14" height="14" fill="'+se.color+'"/><text x="'+(L+30)+'" y="'+(T+20+k*22)+'" font-size="15" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(se.label)+'</text>'});
-  if(P.at&&vals[P.at]!=null){const xx=sx(Math.min(x1,Math.max(x0,vals[P.at])));g+='<line x1="'+xx+'" y1="'+T+'" x2="'+xx+'" y2="'+(H-B)+'" stroke="'+PL.at+'" stroke-width="2" stroke-dasharray="6 5"/>'}
-  g+=(P.xlabel?'<text x="'+((L+W-Rr)/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="16" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(P.xlabel)+'</text>':'')+(P.ylabel?'<text transform="translate(14 '+((T+H-B)/2)+') rotate(-90)" text-anchor="middle" font-size="16" font-family="'+PL.font+'" fill="'+PL.ink+'">'+esc(P.ylabel)+'</text>':'');
-  return '<svg class="plot" viewBox="0 0 '+W+' '+H+'" width="100%">'+g+'</svg>';
+/* the lab plot is a graph whose y range follows the curves */
+function plotSvg(P,series,vals){
+  const [x0,x1]=P.x,ys=series.flatMap(f=>Array.from({length:81},(_,i)=>f.fn(Object.assign({},vals,{x:x0+(x1-x0)*i/80})))).filter(isFinite);
+  let lo=P.ymin!=null?P.ymin:Math.min(...ys),hi=P.ymax!=null?P.ymax:Math.max(...ys);
+  if(!(lo<hi)||!isFinite(hi-lo)){lo=0;hi=1}if(P.ymin==null&&lo>0&&lo<hi*.3)lo=0;
+  const st=niceStep((hi-lo)/4);if(P.ymin==null)lo=Math.floor(lo/st)*st;if(P.ymax==null)hi=Math.ceil(hi/st)*st;
+  const at=P.at&&vals[P.at]!=null?Math.min(x1,Math.max(x0,vals[P.at])):null;
+  return graphSvg({x:P.x,y:[lo,hi],params:vals,xlabel:P.xlabel,ylabel:P.ylabel,alt:P.alt||'plot',functions:series,vlines:at==null?[]:[{x:at,color:PL.at}],
+    points:at==null?[]:series.map(f=>({x:at,y:f.fn(Object.assign({},vals,{x:at})),color:f.color})).filter(p=>isFinite(p.y))});
 }
 
 /* ---------- brain dump ---------- */
 function sDump(b,q,s){
   const id=q.id+'-d'+V.i;let left=60,iv=null;
-  b.innerHTML='<h2>Brain dump: 60 seconds</h2><p>'+fmt(s.prompt||'Write everything you remember from this quest. No peeking.')+'</p><div class="row"><button class="btn" data-k="go">START 60 S</button><span class="timer-big" id="dt"></span><button class="btn ghost sm2" data-k="skip">SKIP TO CHECK</button></div><textarea placeholder="Type it, say it out loud, or write on paper."></textarea><div id="pts" style="display:none"><h3>CHECK YOURSELF: TICK WHAT YOU REMEMBERED</h3>'+(s.points||[]).map(p=>'<label><input type="checkbox"><span>'+fmt(p)+'</span></label>').join('')+'<button class="btn good" data-k="fin">DONE</button></div>';
-  const reveal=()=>{clearInterval(iv);$(b,'#pts').style.display='block'};
+  b.innerHTML='<h2>Brain dump: 60 seconds</h2><div class="cols"><div class="ca"><p>'+fmt(s.prompt||'Write everything you remember from this quest. No peeking.')+'</p><div class="row"><button class="btn" data-k="go">START 60 S</button><span class="timer-big" id="dt"></span><button class="btn ghost sm2" data-k="skip">SKIP TO CHECK</button></div><textarea placeholder="Type it, say it out loud, or write on paper."></textarea></div><div class="cb slot pts" data-wait="Write first. The checklist appears here."></div></div>';
+  const reveal=()=>{clearInterval(iv);const p=$(b,'.pts');if(p.innerHTML)return;p.innerHTML='<h3>CHECK YOURSELF: TICK WHAT YOU REMEMBERED</h3>'+(s.points||[]).map(p=>'<label><input type="checkbox"><span>'+fmt(p)+'</span></label>').join('')+'<button class="btn good" data-k="fin">DONE</button>';
+    $(p,'[data-k=fin]').onclick=()=>{const n=$$(p,'input:checked').length,was=S.dumps[id]||0;if(n>was)addXP((n-was)*3,'brain dump '+n+'/'+(s.points||[]).length);S.dumps[id]=Math.max(n,was);save();next()}};
   $(b,'[data-k=go]').onclick=e=>{e.target.style.display='none';$(b,'#dt').textContent=left;iv=setInterval(()=>{left--;$(b,'#dt').textContent=left;if(left<=0)reveal()},1000)};
   $(b,'[data-k=skip]').onclick=reveal;
-  $(b,'[data-k=fin]').onclick=()=>{const n=$$(b,'input:checked').length,p=S.dumps[id]||0;if(n>p)addXP((n-p)*3,'brain dump '+n+'/'+(s.points||[]).length);S.dumps[id]=Math.max(n,p);save();next()};
 }
 
 /* ---------- quiz ---------- */
 function quizHtml(Qn){
   const opts=shuffle([Qn.answer].concat(Qn.wrong||[]));Qn._o=opts;
   const qs=qSrc(Qn);
-  return (Qn.tag||qs?'<div class="chips">'+(Qn.tag?'<span class="chip b">'+esc(Qn.tag)+'</span>':'')+(qs?'<span class="chip src" title="Where this comes from">'+srcText(qs)+'</span>':'')+'</div>':'')+'<h2 class="qq" style="font-family:var(--body)">'+fmt(Qn.q)+'</h2><div class="opts">'+opts.map((t,i)=>'<button class="opt" data-i="'+i+'"><span class="k">'+'ABCD'[i]+'</span><span>'+fmt(t)+'</span></button>').join('')+'</div><div class="fb"></div>';
+  return (Qn.tag||qs?'<div class="chips">'+(Qn.tag?'<span class="chip b">'+esc(Qn.tag)+'</span>':'')+(qs?'<span class="chip src" title="Where this comes from">'+srcText(qs)+'</span>':'')+'</div>':'')+'<div class="cols"><div class="ca"><h2 class="qq">'+fmt(Qn.q)+'</h2><div class="opts">'+opts.map((t,i)=>'<button class="opt" data-i="'+i+'"><span class="k">'+'ABCD'[i]+'</span><span>'+fmt(t)+'</span></button>').join('')+'</div></div><div class="cb fb"></div></div>';
 }
 function bindQuiz(box,Qn,onDone){
   box.innerHTML=quizHtml(Qn);const ai=Qn._o.indexOf(Qn.answer);let locked=false;
@@ -644,7 +605,7 @@ function bindQuiz(box,Qn,onDone){
   $$(box,'.opt').forEach(b=>b.onclick=()=>{
     if(locked)return;locked=true;const i=+b.dataset.i,ok=i===ai;
     $$(box,'.opt').forEach((x,k)=>{x.disabled=true;if(k===ai)x.classList.add('ok');else if(x===b)x.classList.add('bad')});
-    const r=S.ans[Qn.id]||{n:0,c:0,first:false};r.n++;if(ok)r.c++;if(r.n===1)r.first=ok;const wasMiss=r.last===false;r.last=ok;S.ans[Qn.id]=r;
+    const r=S.ans[Qn.id]||{n:0,c:0,first:false};r.n++;if(ok)r.c++;if(r.n===1)r.first=ok;r.last=ok;S.ans[Qn.id]=r;
     if(ok){S.combo++;S.best=Math.max(S.best,S.combo);SND.ok();award('first');if(S.combo>=5)award('combo5');addXP(r.n===1?10:4,r.n===1?'first try'+(S.combo>=3?'  COMBO x'+S.combo:''):'got it this time')}
     else{S.combo=0;SND.bad()}
     save();renderHud();
@@ -669,7 +630,7 @@ function cardRunner(el,ids,opts){
       $(el,'[data-k=c]').onclick=()=>opts.review?go({v:'map'}):(gate(false),opts.done&&opts.done(),next());return;
     }
     const id=list[i],c=CARDS[id];
-    el.innerHTML='<p class="mut sm">CARD '+(i+1)+' / '+list.length+'. Click the card to flip.</p><div class="fc"><div class="fcard"><div>'+fmt(c.f)+'</div><div class="a">'+fmt(c.b)+'</div><div class="tip">CLICK TO FLIP</div></div></div><div class="row" id="rt" style="visibility:hidden"><button class="btn" data-k="ag">AGAIN</button><button class="btn good" data-k="gt">GOT IT</button><span class="mut sm">Honest rating = better schedule.</span></div>';
+    el.innerHTML='<p class="mut sm">CARD '+(i+1)+' / '+list.length+'. Click the card to flip.</p><div class="fcard"><div>'+fmt(c.f)+'</div><div class="a">'+fmt(c.b)+'</div><div class="tip">CLICK TO FLIP</div></div><div class="row" id="rt" style="visibility:hidden"><button class="btn" data-k="ag">AGAIN</button><button class="btn good" data-k="gt">GOT IT</button><span class="mut sm">Honest rating = better schedule.</span></div>';
     const fc=$(el,'.fcard');fc.onclick=()=>{fc.classList.add('open');$(el,'#rt').style.visibility='visible'};
     $(el,'[data-k=ag]').onclick=()=>{rate(id,false);if(opts.review&&!again.includes(id)){again.push(id);list.push(id)}i++;draw()};
     $(el,'[data-k=gt]').onclick=()=>{rate(id,true);hit++;i++;draw()};
@@ -690,14 +651,11 @@ function rReview(){
 /* ---------- recap / quest complete ---------- */
 function sRecap(b,q){
   const R=q.recap||{},st=qStats(q),nx=QUESTS[q.n];
-  const taught=[];q.steps.forEach(x=>(x.teaches||[]).forEach(id=>taught.push(id)));
-  const hook=q.next_hook||(nx&&nx.question)||(nx&&('Next: '+nx.title));
-  b.innerHTML=track(q.n-1)+'<h2>Quest '+q.n+' recap</h2><ul class="lines">'+(R.lines||(q.outcomes||[])).map(l=>'<li>'+fmt(l)+'</li>').join('')+'</ul>'+
-   (taught.length?'<div class="co keep"><small>YOU NOW KNOW</small>'+chips(taught)+'</div>':'')+
-   (R.teach?'<div class="co ana"><small>TEACH-BACK  30 SECONDS</small>'+fmt(R.teach)+'</div>':'<div class="co ana"><small>TEACH-BACK  30 SECONDS</small>Explain this quest out loud as if to a friend who has never heard of it. Where you get stuck is what to re-read.</div>')+
-   '<div class="co eg"><small>QUEST RESULT</small>First-try score: <b>'+st.first+' / '+st.n+'</b> questions.</div>'+
-   (hook?'<div class="co say"><small>NEXT UP</small>'+fmt(hook)+'</div>':'')+
-   '<div class="sprites" style="justify-content:flex-start">'+icon('trophy',5)+icon('star',5)+'</div><button class="btn big" data-k="m">'+(nx?'BACK TO THE MAP':'BACK TO THE MAP')+'</button>';
+  const taught=q.steps.flatMap(x=>x.teaches||[]),hook=q.next_hook||(nx&&(nx.question||'Next: '+nx.title));
+  b.innerHTML=track(q.n-1)+'<h2>Quest '+q.n+' recap</h2>'+cols('<ul class="lines">'+(R.lines||q.outcomes||[]).map(l=>'<li>'+fmt(l)+'</li>').join('')+'</ul>'+note('keep','YOU NOW KNOW',taught.length&&chips(taught)),'',
+   note('ana','TEACH-BACK  30 SECONDS',fmt(R.teach||'Explain this quest out loud as if to a friend who has never heard of it. Where you get stuck is what to re-read.'))+
+   note('eg','QUEST RESULT','First-try score: <b>'+st.first+' / '+st.n+'</b> questions.')+note('say','NEXT UP',hook&&fmt(hook)))+
+   sprites(['trophy',5],['star',5])+'<button class="btn big" data-k="m">BACK TO THE MAP</button>';
   $(b,'[data-k=m]').onclick=()=>go({v:'map'});
   if(!S.done[q.id]){S.done[q.id]=true;save();SND.lvl();confetti(40);addXP(25,'quest '+q.n+' complete');award('clear1');if(st.n&&st.first===st.n)award('perfect');if(QUESTS.every(x=>S.done[x.id]))award('allclear')}
 }
@@ -721,7 +679,7 @@ function raidMenu(mode){
     el.innerHTML='<div class="chips"><span class="chip r">RETRY</span></div><h2>Retry your misses</h2><p>'+(m.length?'You have <b>'+m.length+'</b> missed question'+(m.length>1?'s':'')+'. Fixing these is the fastest way to turn weak spots into points.':'No missed questions right now.')+'</p><button class="btn">'+(m.length?'RETRY NOW':'BACK TO THE MAP')+'</button>';
     $(el,'button').onclick=()=>m.length?runQuiz(el,shuffle(m),'retry'):go({v:'map'});
   }else{
-    el.innerHTML='<div class="chips"><span class="chip r">BOSS RAID</span></div><div class="sprites" style="justify-content:flex-start">'+icon('boss',7)+'</div><h2>Mixed questions from every quest</h2><p>Interleaved on purpose: mixing topics feels harder and sticks better. Your missed questions appear more often. Miss one and it comes back once before the boss falls.'+(Object.keys(S.ans).length<8?' <b>Tip:</b> finish a few quests first.':'')+'</p><div class="row"><button class="btn" data-n="20">FULL RAID: '+Math.min(20,total)+' Q</button><button class="btn ghost" data-n="8">QUICK RAID: '+Math.min(8,total)+' Q</button></div>';
+    el.innerHTML='<div class="chips"><span class="chip r">BOSS RAID</span></div>'+sprites(['boss',7])+'<h2>Mixed questions from every quest</h2><p>Interleaved on purpose: mixing topics feels harder and sticks better. Your missed questions appear more often. Miss one and it comes back once before the boss falls.'+(Object.keys(S.ans).length<8?' <b>Tip:</b> finish a few quests first.':'')+'</p><div class="row"><button class="btn" data-n="20">FULL RAID: '+Math.min(20,total)+' Q</button><button class="btn ghost" data-n="8">QUICK RAID: '+Math.min(8,total)+' Q</button></div>';
     $$(el,'[data-n]').forEach(b=>b.onclick=()=>runQuiz(el,pickRaid(+b.dataset.n),'raid'));
   }
 }
@@ -734,7 +692,7 @@ function runQuiz(el,ids,mode){
       if(mode==='raid'&&acc>=80){award('boss');confetti(60)}
       if(mode==='retry'&&!missIds().length)award('comeback');
       const rows=Object.keys(byQ).map(k=>{const qq=QUESTS[qIdx(k)];return '<div class="out"><span>'+esc(qq.title)+'</span><b>'+byQ[k][0]+' / '+byQ[k][1]+'</b></div>'}).join('');
-      el.innerHTML='<div class="sprites" style="justify-content:flex-start">'+icon('trophy',6)+'</div><div class="big2">'+acc+'%</div><p>'+okFirst+' of '+total+' right on the first try. '+(acc>=85?'Exam-ready on these.':acc>=65?'Solid. Retry the misses and you are there.':'Good data. Your retry list now shows exactly what to study.')+'</p><div class="outs" style="margin:12px 0">'+rows+'</div><div class="row"><button class="btn" data-k="a">'+(mode==='raid'?'RAID AGAIN':'BACK')+'</button><button class="btn ghost" data-k="m">BACK TO THE MAP</button></div>';
+      el.innerHTML=sprites(['trophy',6])+'<div class="big2">'+acc+'%</div><p>'+okFirst+' of '+total+' right on the first try. '+(acc>=85?'Exam-ready on these.':acc>=65?'Solid. Retry the misses and you are there.':'Good data. Your retry list now shows exactly what to study.')+'</p><div class="outs" style="margin:12px 0">'+rows+'</div><div class="row"><button class="btn" data-k="a">'+(mode==='raid'?'RAID AGAIN':'BACK')+'</button><button class="btn ghost" data-k="m">BACK TO THE MAP</button></div>';
       $(el,'[data-k=a]').onclick=()=>mode==='raid'?raidMenu('raid'):go({v:'map'});$(el,'[data-k=m]').onclick=()=>go({v:'map'});return;
     }
     const id=queue.shift(),Qn=BANK[id];
@@ -762,7 +720,7 @@ addEventListener('keydown',e=>{
   if(k==='t'||k==='T'){tToggle();return}
   if(k==='m'||k==='M'){S.sfx=!S.sfx;save();toast('Sound '+(S.sfx?'on':'off'));SND.ok();return}
   const qz=$(root,'.opts');
-  if(qz&&!$(root,'.opt[disabled]')){const idx='abcd'.indexOf(k.toLowerCase()),n=/^[1-4]$/.test(k)?+k-1:idx;if(n>=0&&n<4){const box=qz.parentElement;box._pick&&box._pick(n);return}}
+  if(qz&&!$(root,'.opt[disabled]')){const idx='abcd'.indexOf(k.toLowerCase()),n=/^[1-4]$/.test(k)?+k-1:idx;if(n>=0&&n<4){let box=qz;while(box&&!box._pick)box=box.parentElement;if(box)box._pick(n);return}}
   if(V.v!=='quest')return;
   if(['ArrowRight','PageDown'].includes(k)||((k===' '||k==='Enter')&&!['BUTTON'].includes(tg.tagName))){e.preventDefault();next()}
   else if(['ArrowLeft','PageUp'].includes(k)){e.preventDefault();prev()}

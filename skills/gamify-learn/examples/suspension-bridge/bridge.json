@@ -1,0 +1,121 @@
+{
+ "kind": "parts",
+ "alt": "Suspension bridge with seven named parts: deck, hangers, main cable, saddles, towers, foundations and anchorages",
+ "source": "ETH Zurich, Suspension Bridges lecture slides, https://concrete.ethz.ch/assets/cable-supported-bridges-part-2-suspension-bridges-2023-02-23.pdf",
+ "key": {
+  "b": "pulled (tension)",
+  "a": "pushed (compression)"
+ },
+ "size": [
+  800,
+  330
+ ],
+ "back": "<path d=\"M0 214H130L180 296L620 302L672 214H800V330H0Z\" class=\"f-s\"/><path d=\"M143 236H659L620 302L180 296Z\" class=\"f-b\" opacity=\".14\"/>",
+ "parts": [
+  {
+   "id": "deck",
+   "name": "Deck",
+   "does": "Carries the traffic and hands the weight up",
+   "at": [
+    400,
+    206
+   ],
+   "side": "bottom",
+   "z": 4,
+   "draw": "<rect x=\"20\" y=\"194\" width=\"760\" height=\"7\" rx=\"2\" class=\"f-n\"/><path d=\"M30 212L36 200L42 212L48 200L54 212L60 200L66 212L72 200L78 212L84 200L90 212L96 200L102 212L108 200L114 212L120 200L126 212L132 200L138 212L144 200L150 212L156 200L162 212L168 200L174 212L180 200L186 212L192 200L198 212L204 200L210 212L216 200L222 212L228 200L234 212L240 200L246 212L252 200L258 212L264 200L270 212L276 200L282 212L288 200L294 212L300 200L306 212L312 200L318 212L324 200L330 212L336 200L342 212L348 200L354 212L360 200L366 212L372 200L378 212L384 200L390 212L396 200L402 212L408 200L414 212L420 200L426 212L432 200L438 212L444 200L450 212L456 200L462 212L468 200L474 212L480 200L486 212L492 200L498 212L504 200L510 212L516 200L522 212L528 200L534 212L540 200L546 212L552 200L558 212L564 200L570 212L576 200L582 212L588 200L594 212L600 200L606 212L612 200L618 212L624 200L630 212L636 200L642 212L648 200L654 212L660 200L666 212L672 200L678 212L684 200L690 212L696 200L702 212L708 200L714 212L720 200L726 212L732 200L738 212L744 200L750 212L756 200L762 212L768 200L774 212\" class=\"l-m\" stroke-width=\"1.4\"/><path d=\"M30 213H774\" class=\"l-m\" stroke-width=\"2.4\"/>"
+  },
+  {
+   "id": "hanger",
+   "name": "Hangers",
+   "does": "Pull up on the deck, one every few metres",
+   "at": [
+    482,
+    150
+   ],
+   "z": 2,
+   "draw": "<path d=\"M110 177V196M122 163V196M134 150V196M146 136V196M158 122V196M170 108V196M182 95V196M194 81V196M206 67V196M218 54V196M242 59V196M254 76V196M266 92V196M278 107V196M290 120V196M302 132V196M314 143V196M326 152V196M338 160V196M350 166V196M362 171V196M374 175V196M386 177V196M398 178V196M410 178V196M422 176V196M434 172V196M446 168V196M458 162V196M470 155V196M482 146V196M494 136V196M506 124V196M518 112V196M530 97V196M542 82V196M554 65V196M590 63V196M602 77V196M614 90V196M626 104V196M638 118V196M650 131V196M662 145V196M674 159V196M686 172V196M698 186V196\" class=\"l-b\" stroke-width=\"1.6\"/>"
+  },
+  {
+   "id": "cable",
+   "name": "Main cable",
+   "does": "Collects the pull of every hanger",
+   "at": [
+    330,
+    154.60207612456747
+   ],
+   "z": 5,
+   "draw": "<polyline points=\"60,234.0 230,40.0 240,55.8 250,70.6 260,84.4 270,97.3 280,109.2 290,120.2 300,130.2 310,139.3 320,147.4 330,154.6 340,160.8 350,166.1 360,170.4 370,173.7 380,176.1 390,177.5 400,178.0 410,177.5 420,176.1 430,173.7 440,170.4 450,166.1 460,160.8 470,154.6 480,147.4 490,139.3 500,130.2 510,120.2 520,109.2 530,97.3 540,84.4 550,70.6 560,55.8 570,40.0 740,234.0\" class=\"l-b\" stroke-width=\"5.5\"/>"
+  },
+  {
+   "id": "saddle",
+   "name": "Saddle",
+   "does": "Lets the cable bend over the tower top",
+   "at": [
+    570,
+    35
+   ],
+   "z": 6,
+   "draw": "<path d=\"M216 46Q230 26 244 46Z\" class=\"f-n\"/><path d=\"M556 46Q570 26 584 46Z\" class=\"f-n\"/>"
+  },
+  {
+   "id": "tower",
+   "name": "Tower",
+   "does": "Pushes the whole load straight down",
+   "at": [
+    222,
+    112
+   ],
+   "z": 3,
+   "draw": "<path d=\"M223 40H237L242 250H218Z\" class=\"f-a\"/><path d=\"M563 40H577L582 250H558Z\" class=\"f-a\"/>"
+  },
+  {
+   "id": "found",
+   "name": "Foundation",
+   "does": "Spreads the load into the rock",
+   "at": [
+    230,
+    300
+   ],
+   "z": 1,
+   "draw": "<path d=\"M210 248H250L262 316H198Z\" class=\"f-a\" opacity=\".75\"/><path d=\"M550 248H590L602 316H538Z\" class=\"f-a\" opacity=\".75\"/>"
+  },
+  {
+   "id": "anchor",
+   "name": "Anchorage",
+   "does": "Heavy block that holds the cable end back",
+   "at": [
+    742,
+    246
+   ],
+   "side": "bottom",
+   "z": 1,
+   "draw": "<rect x=\"22\" y=\"216\" width=\"72\" height=\"48\" rx=\"3\" class=\"f-m\"/><rect x=\"706\" y=\"216\" width=\"72\" height=\"48\" rx=\"3\" class=\"f-m\"/>"
+  }
+ ],
+ "joins": [
+  [
+   "deck",
+   "hanger"
+  ],
+  [
+   "hanger",
+   "cable"
+  ],
+  [
+   "cable",
+   "saddle"
+  ],
+  [
+   "saddle",
+   "tower"
+  ],
+  [
+   "tower",
+   "found"
+  ],
+  [
+   "cable",
+   "anchor"
+  ]
+ ]
+}

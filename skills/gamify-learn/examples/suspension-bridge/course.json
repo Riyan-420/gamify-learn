@@ -1,0 +1,554 @@
+{
+ "title": "How a Suspension Bridge Works",
+ "slug": "suspension-bridge",
+ "subtitle": "Two short quests: where the weight goes, and how hard the cable pulls",
+ "theme": "modern",
+ "style": "slides",
+ "about": "The starter course: small enough to read in one go. The facts follow the ETH Zurich lecture slides on suspension bridges. The bridge in the sums is invented.",
+ "concepts": [
+  {
+   "id": "parts",
+   "name": "Parts of the bridge"
+  },
+  {
+   "id": "load_path",
+   "name": "Load path"
+  },
+  {
+   "id": "tension",
+   "name": "Tension and compression"
+  },
+  {
+   "id": "sag",
+   "name": "Sag"
+  },
+  {
+   "id": "pull",
+   "name": "Cable pull H"
+  }
+ ],
+ "glossary": [
+  {
+   "term": "Tension",
+   "meaning": "a pull that stretches a part",
+   "where": "Quest 1"
+  },
+  {
+   "term": "Compression",
+   "meaning": "a push that squeezes a part",
+   "where": "Quest 1"
+  },
+  {
+   "term": "Span $L$",
+   "meaning": "distance between the two towers, in metres",
+   "where": "Quest 2"
+  },
+  {
+   "term": "Sag $d$",
+   "meaning": "how far the middle of the cable hangs below the tower tops, in metres",
+   "where": "Quest 2"
+  },
+  {
+   "term": "Load $w$",
+   "meaning": "weight on one cable for every metre of deck, in kN per metre",
+   "where": "Quest 2"
+  },
+  {
+   "term": "Pull $H$",
+   "meaning": "sideways pull in the cable, in kN",
+   "where": "Quest 2"
+  }
+ ],
+ "quests": [
+  {
+   "id": "q1",
+   "title": "Where the weight goes",
+   "minutes": 8,
+   "outcomes": [
+    "Name the seven parts and say what each one does",
+    "Follow the weight of a truck from the road to the rock"
+   ],
+   "question": "A truck stands in the middle of the bridge with nothing under it. What holds it up?",
+   "next_hook": "The cable is pulling. Next: how hard, and why a flatter cable is a worse cable.",
+   "steps": [
+    {
+     "type": "predict",
+     "prompt": "The road hangs in the air between two towers. Which part do you think carries the truck's weight first, and which carries it last?",
+     "answer": "First the **deck**. Last the **rock**. This quest fills in every part between them."
+    },
+    {
+     "type": "figure",
+     "title": "The whole bridge, part by part",
+     "fig": "bridge.json",
+     "teaches": [
+      "parts"
+     ],
+     "lines": [
+      "Start at the road. The **deck** takes the weight of the truck.",
+      "The deck hangs. Each **hanger** is a steel rope that pulls it up.",
+      "Every hanger is clamped to the **main cable**, so the cable collects all those pulls.",
+      "The cable rests in a **saddle** on top of each tower, where it changes direction.",
+      "The cable presses the **tower** straight down, and the tower presses on its **foundation**.",
+      "The two ends of the cable try to slide inward. The **anchorages** hold them back."
+     ],
+     "focus": [
+      "deck",
+      "hanger",
+      "cable",
+      "saddle",
+      "tower found",
+      "anchor"
+     ]
+    },
+    {
+     "type": "quiz",
+     "ids": [
+      "a"
+     ]
+    },
+    {
+     "type": "idea",
+     "title": "Pulled or pushed",
+     "fig": "bridge.json",
+     "teaches": [
+      "tension"
+     ],
+     "needs": [
+      "parts"
+     ],
+     "lines": [
+      "A part in **tension** is being pulled longer. Ropes and cables are good at this.",
+      "A part in **compression** is being squeezed shorter. Towers and foundations are good at this.",
+      "So the bridge uses cable where it pulls and solid columns where it pushes."
+     ],
+     "focus": [
+      "hanger cable",
+      "tower found",
+      ""
+     ],
+     "analogy": "A washing line: the line is pulled, the two posts are pushed down.",
+     "trap": "You cannot push with a rope. If a part is a cable, it is in tension."
+    },
+    {
+     "type": "quiz",
+     "ids": [
+      "b"
+     ]
+    },
+    {
+     "type": "figure",
+     "title": "Follow the weight",
+     "fig": "load-path.json",
+     "teaches": [
+      "load_path"
+     ],
+     "needs": [
+      "parts",
+      "tension"
+     ],
+     "lines": [
+      "The **load path** is the route the weight takes to the ground.",
+      "Up to the main cable there is one route: deck, hangers, cable.",
+      "At the cable the route splits: the **downward** part goes into the towers, the **sideways** pull goes to the anchorages."
+     ],
+     "focus": [
+      "traffic",
+      "deck hanger cable",
+      "tower anchor"
+     ],
+     "keep": "Deck, hangers, cable, then towers (down) and anchorages (sideways)."
+    },
+    {
+     "type": "quiz",
+     "ids": [
+      "c",
+      "d"
+     ]
+    }
+   ],
+   "quiz": [
+    {
+     "id": "a",
+     "q": "What does the main cable do?",
+     "answer": "Collects the pull of every hanger",
+     "wrong": [
+      "Pushes the deck up from below",
+      "Stops the towers from sinking",
+      "Carries the cars directly"
+     ],
+     "why": "Every hanger is clamped to the cable, so all their pulls add up in it. It cannot push from below: a cable only pulls.",
+     "concepts": [
+      "parts"
+     ]
+    },
+    {
+     "id": "b",
+     "q": "Which pair is in compression?",
+     "answer": "Towers and foundations",
+     "wrong": [
+      "Hangers and main cable",
+      "Main cable and towers",
+      "Hangers and deck"
+     ],
+     "why": "The cable presses down on the towers and they press on the foundations: both are squeezed. Hangers and cable are pulled.",
+     "concepts": [
+      "tension",
+      "parts"
+     ]
+    },
+    {
+     "id": "c",
+     "q": "One anchorage slips inward by a metre. What happens first?",
+     "answer": "The cable goes slack and the deck drops",
+     "wrong": [
+      "The towers get shorter",
+      "The hangers push the deck up",
+      "Nothing, the towers hold the cable"
+     ],
+     "why": "The anchorages hold the sideways pull. Lose that and the cable hangs lower, and the deck hangs from the cable. The saddles only turn the cable; they are not where it ends.",
+     "concepts": [
+      "load_path",
+      "parts"
+     ]
+    },
+    {
+     "id": "d",
+     "q": "Put the load path in order.",
+     "answer": "Deck, hangers, cable, towers",
+     "wrong": [
+      "Hangers, deck, towers, cable",
+      "Deck, cable, hangers, towers",
+      "Cable, deck, hangers, towers"
+     ],
+     "why": "The weight starts on the deck, goes up the hangers into the cable, and the cable presses on the towers.",
+     "concepts": [
+      "load_path"
+     ]
+    }
+   ],
+   "cards": [
+    {
+     "front": "Tension or compression: the hangers?",
+     "back": "Tension. They pull the deck up.",
+     "concepts": [
+      "tension"
+     ]
+    },
+    {
+     "front": "Where does the sideways pull of the cable end?",
+     "back": "In the anchorages.",
+     "concepts": [
+      "load_path",
+      "parts"
+     ]
+    },
+    {
+     "front": "Which part collects every hanger's pull?",
+     "back": "The main cable.",
+     "concepts": [
+      "parts"
+     ]
+    }
+   ],
+   "recap": {
+    "lines": [
+     "Deck, hangers, cable, towers, rock: that is the load path.",
+     "Cables pull. Towers push. Anchorages hold the ends."
+    ],
+    "teach": "Explain to a friend why the bridge needs the two heavy blocks at the ends."
+   }
+  },
+  {
+   "id": "q2",
+   "title": "How hard the cable pulls",
+   "minutes": 10,
+   "outcomes": [
+    "Say what every symbol in the cable formula means",
+    "Work out the sideways pull, and the sag a bridge needs"
+   ],
+   "question": "A nearly straight cable looks neat. Why does nobody build one?",
+   "previously": "You saw that the cable pulls sideways on the anchorages. Now you work out how hard.",
+   "needs": [
+    "load_path",
+    "tension"
+   ],
+   "next_hook": "You can now read any suspension bridge: find the sag, and you know how hard it pulls.",
+   "steps": [
+    {
+     "type": "predict",
+     "prompt": "Two bridges carry the same weight over the same gap. One cable hangs deep, one is almost flat. Which one pulls harder on its anchorages?",
+     "answer": "The **flat** one, by a lot. The formula on the next screen shows why."
+    },
+    {
+     "type": "decode",
+     "title": "Decode the pull",
+     "tex": "\\cA{H} = \\dfrac{\\cB{w}\\,\\cC{L}^2}{8\\,\\cD{d}}",
+     "read": "H equals w times L squared, divided by eight times d",
+     "teaches": [
+      "pull",
+      "sag"
+     ],
+     "needs": [
+      "tension",
+      "load_path"
+     ],
+     "parts": [
+      {
+       "sym": "[[0|$H$]]",
+       "name": "PULL",
+       "plain": "the sideways pull in the cable, in kN",
+       "effect": "This is what the anchorages must hold."
+      },
+      {
+       "sym": "[[1|$w$]]",
+       "name": "LOAD",
+       "plain": "weight on one cable for each metre of deck, in kN per metre",
+       "effect": "Twice the load, twice the pull."
+      },
+      {
+       "sym": "[[2|$L$]]",
+       "name": "SPAN",
+       "plain": "distance between the towers, in metres",
+       "effect": "It is squared: twice the span, four times the pull."
+      },
+      {
+       "sym": "[[3|$d$]]",
+       "name": "SAG",
+       "plain": "how far the middle of the cable hangs below the tower tops, in metres",
+       "effect": "It divides: twice the sag, half the pull."
+      }
+     ],
+     "note": "Deep cable, gentle pull. Flat cable, huge pull.",
+     "trap": "Square only the span $L$, not the load $w$."
+    },
+    {
+     "type": "quiz",
+     "ids": [
+      "e"
+     ]
+    },
+    {
+     "type": "worked",
+     "title": "A 400 m bridge",
+     "problem": "One cable carries $w = 60$ kN per metre over a span $L = 400$ m with a sag $d = 40$ m. Find the pull $H$.",
+     "needs": [
+      "pull",
+      "sag"
+     ],
+     "steps": [
+      {
+       "label": "Square the span",
+       "work": "$L^2 = 400 \\times 400 = 160{,}000$",
+       "why": "Only the span is squared in the formula."
+      },
+      {
+       "label": "Multiply by the load",
+       "work": "$w L^2 = 60 \\times 160{,}000 = 9{,}600{,}000$",
+       "why": "This is the whole top of the fraction."
+      },
+      {
+       "label": "Work out the bottom",
+       "work": "$8 d = 8 \\times 40 = 320$",
+       "why": "The 8 belongs to the formula and the sag is in metres."
+      },
+      {
+       "label": "Divide",
+       "work": "$H = \\dfrac{9{,}600{,}000}{320} = 30{,}000$ kN",
+       "why": "Top divided by bottom gives the pull.",
+       "check": "The whole weight is $60 \\times 400 = 24{,}000$ kN, so the pull is larger than the weight itself. That is normal for a cable this flat."
+      }
+     ],
+     "answer": "$H = 30{,}000$ kN"
+    },
+    {
+     "type": "lab",
+     "title": "Flatten the cable",
+     "intro": "Same load (60 kN per metre) and same span (400 m). Move the sag.",
+     "needs": [
+      "pull",
+      "sag"
+     ],
+     "controls": [
+      {
+       "id": "d",
+       "label": "sag d",
+       "min": 10,
+       "max": 80,
+       "step": 5,
+       "value": 40,
+       "unit": "m"
+      }
+     ],
+     "outputs": [
+      {
+       "label": "Pull H",
+       "expr": "60*400*400/(8*d)",
+       "fmt": "0",
+       "unit": "kN"
+      }
+     ],
+     "svg": "<svg viewBox='0 0 400 150' role='img' aria-label='Cable between two towers; the arrows grow as the cable gets flatter'><path d='M100 30V130M300 30V130' stroke='#d9552b' stroke-width='8'/><path d='M100 30Q200 {{30+d*2}} 300 30' fill='none' stroke='#1f7fd1' stroke-width='4'/><path d='M200 30V{{30+d}}' stroke='#40527a' stroke-dasharray='4 4'/><path d='M94 30H{{94-600/d}}M306 30H{{306+600/d}}' stroke='#12213f' stroke-width='5'/><path d='M{{94-600/d}} 22l-12 8 12 8zM{{306+600/d}} 22l12 8-12 8z' fill='#12213f'/></svg>",
+     "tries": [
+      "Halve the sag from 40 m to 20 m. The pull doubles.",
+      "Go down to 10 m. Watch the arrows: this is why nobody builds a flat one."
+     ],
+     "keep": "Half the sag means twice the pull."
+    },
+    {
+     "type": "quiz",
+     "ids": [
+      "f",
+      "g"
+     ]
+    },
+    {
+     "type": "solve",
+     "title": "Your turn: a deeper cable",
+     "problem": "The same bridge ($w = 60$ kN per metre, $L = 400$ m) gets a sag of $d = 50$ m. Find $H$.",
+     "needs": [
+      "pull",
+      "sag"
+     ],
+     "hints": [
+      "Only one number changed. Will the pull go up or down?",
+      "The top is still $9{,}600{,}000$.",
+      "Divide it by $8 \\times 50$."
+     ],
+     "steps": [
+      {
+       "label": "Bottom",
+       "work": "$8 \\times 50 = 400$",
+       "why": "The sag is the only change."
+      },
+      {
+       "label": "Divide",
+       "work": "$9{,}600{,}000 \\div 400 = 24{,}000$ kN",
+       "why": "Same top, larger bottom, smaller pull."
+      }
+     ],
+     "answer": "$H = 24{,}000$ kN"
+    },
+    {
+     "type": "solve",
+     "title": "Your turn: choose the sag",
+     "problem": "The anchorages can hold only $H = 20{,}000$ kN. With $w = 60$ kN per metre and $L = 400$ m, what sag does the cable need?",
+     "needs": [
+      "pull",
+      "sag",
+      "load_path"
+     ],
+     "hints": [
+      "You know $H$ and want $d$. Swap the two in the formula.",
+      "$d = \\dfrac{w L^2}{8 H}$"
+     ],
+     "steps": [
+      {
+       "label": "Turn the formula around",
+       "work": "$d = \\dfrac{w L^2}{8 H}$",
+       "why": "Multiply both sides by $d$, then divide both sides by $H$."
+      },
+      {
+       "label": "Put the numbers in",
+       "work": "$d = \\dfrac{9{,}600{,}000}{160{,}000} = 60$ m",
+       "why": "$8 \\times 20{,}000 = 160{,}000$."
+      }
+     ],
+     "answer": "$d = 60$ m"
+    }
+   ],
+   "quiz": [
+    {
+     "id": "e",
+     "q": "The span doubles and nothing else changes. The pull becomes",
+     "answer": "4 times as large",
+     "wrong": [
+      "2 times as large",
+      "8 times as large",
+      "half as large"
+     ],
+     "why": "$L$ is squared, so $2^2 = 4$. Twice is what happens when the load doubles.",
+     "concepts": [
+      "pull"
+     ]
+    },
+    {
+     "id": "f",
+     "q": "Why does a flat cable pull so hard?",
+     "answer": "Very little of its pull points up, so it must pull much harder",
+     "wrong": [
+      "It is shorter, so it weighs more",
+      "The towers push it sideways",
+      "The hangers stop working"
+     ],
+     "why": "Only the upward part of the pull holds the deck. A flat cable points almost sideways, so the total pull has to be huge. Its own weight hardly matters here.",
+     "concepts": [
+      "sag",
+      "tension"
+     ]
+    },
+    {
+     "id": "g",
+     "q": "Which part must hold the pull $H$ in the end?",
+     "answer": "The anchorages",
+     "wrong": [
+      "The hangers",
+      "The deck",
+      "The saddles"
+     ],
+     "why": "The sideways pull runs along the cable to its ends, and the ends are fixed in the anchorages. The saddles only turn the cable.",
+     "concepts": [
+      "load_path",
+      "pull"
+     ]
+    },
+    {
+     "id": "h",
+     "q": "The sag grows from 30 m to 60 m. The pull",
+     "answer": "halves",
+     "wrong": [
+      "doubles",
+      "stays the same",
+      "becomes a quarter"
+     ],
+     "why": "$d$ is below the line and not squared, so twice the sag gives half the pull. A quarter would need $d^2$.",
+     "concepts": [
+      "sag",
+      "pull"
+     ]
+    }
+   ],
+   "cards": [
+    {
+     "front": "Formula for the sideways pull?",
+     "back": "$H = \\dfrac{wL^2}{8d}$",
+     "concepts": [
+      "pull"
+     ]
+    },
+    {
+     "front": "Twice the sag does what to the pull?",
+     "back": "Halves it.",
+     "concepts": [
+      "sag",
+      "pull"
+     ]
+    },
+    {
+     "front": "Is the main cable pulled or pushed?",
+     "back": "Pulled: it is in tension.",
+     "concepts": [
+      "tension",
+      "parts"
+     ]
+    }
+   ],
+   "recap": {
+    "lines": [
+     "$H = \\dfrac{wL^2}{8d}$: span squared on top, sag below.",
+     "A flat cable needs a huge pull, so real bridges let it sag."
+    ],
+    "teach": "Explain why a tightrope can never be perfectly straight."
+   }
+  }
+ ]
+}

@@ -1,14 +1,12 @@
 {
   "name": "gamify-learn",
-  "owner": {
-    "name": "Riyan Khan Durrani"
-  },
+  "owner": { "name": "Riyan Khan Durrani" },
+  "description": "Study skills: turn course material into ADHD-friendly quests, and draw figures that explain.",
   "plugins": [
     {
       "name": "gamify-learn",
       "source": "./",
-      "description": "Turn course material into a study game in Retro, Minimal or Modern style (one offline HTML file)."
+      "description": "Study games from course material (one offline HTML file, three styles, light and dark) and teaching figures."
     }
-  ],
-  "description": "Study-game skills: turn course material into ADHD-friendly quests (Retro, Minimal or Modern style), decoders, labs and quizzes."
+  ]
 }
