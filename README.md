@@ -77,7 +77,15 @@ python scripts/validate.py course.json --strict
 python scripts/build.py course.json
 ```
 
-Python 3.9+ is enough to build. The tests drive Chrome or Edge, and Node.js lets the checker try every formula.
+## Requirements
+
+No other skills are needed: `visual-learn` is included, and so are the fonts, KaTeX and three.js. Python 3.9+ is enough to build a game, and a finished game needs only a browser.
+
+Optional:
+
+- `pip install pypdf python-pptx python-docx` to read PDF, PowerPoint and Word files with the bundled script.
+- Chrome or Edge to run the screen tests.
+- Node.js to let the checker try every formula.
 
 ## New in 2.0
 
