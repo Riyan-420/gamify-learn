@@ -1,0 +1,10 @@
+{
+  "label": "Metal",
+  "color": ["#000000", "#000000"],
+  "fonts": [
+    {"family": "Geologica", "file": "geologica-latin.woff2", "weight": "100 900"}
+  ],
+  "svg": {"map": {}, "font": "Geologica,system-ui,sans-serif", "rx_scale": 1.5, "shadow": ""},
+  "hues": {"violet": {"blue": 221, "orange": 286, "green": 260, "yellow": 252, "red": 33, "purple": 274, "cyan": 200},
+           "ocean":  {"blue": 212, "orange": 194, "green": 186, "yellow": 206, "red": 33, "purple": 202, "cyan": 194}}
+}

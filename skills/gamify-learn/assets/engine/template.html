@@ -1,37 +1,32 @@
 <!doctype html>
-<html lang="{{LANG}}" data-theme="{{THEME}}">
+<html lang="{{LANG}}" data-mode="dark" data-tint="{{TINT}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="{{THEME_LIGHT}}">
-<script>/* light or dark, set before the first paint; shared by every game opened in this browser */
-(function(){var K='gamify_learn_mode',q=matchMedia('(prefers-color-scheme:dark)'),m;try{m=localStorage.getItem(K)}catch(e){}
-function set(){var d=m==='dark'||m!=='light'&&q.matches;document.documentElement.dataset.mode=d?'dark':'light';document.querySelector('meta[name=theme-color]').content=d?'{{THEME_DARK}}':'{{THEME_LIGHT}}'}
-window.__MODE=function(v){if(v){m=v;try{localStorage.setItem(K,v)}catch(e){}set()}return m==='light'||m==='dark'?m:'system'};
-set();if(q.addEventListener)q.addEventListener('change',function(){set();window.__HUD&&window.__HUD()})})()</script>
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="{{TITLE}}">
 <title>{{TITLE}}</title>
 <style>
 {{FONTS}}
-{{CSS}}
-{{THEME_CSS}}
 {{KATEX_CSS}}
+{{THEME_CSS}}
+{{CSS}}
+{{NIGHT}}
 </style>
 </head>
 <body>
-{{BG}}
-<div class="hud" id="hud"></div>
+<canvas id="ribbon" aria-hidden="true"></canvas>
+<header class="hud" id="hud"></header>
 <main id="app"></main>
-<div class="nav" id="nav"></div>
+<nav class="nav" id="nav" aria-label="Steps"></nav>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<noscript>This game needs JavaScript.</noscript>
+<noscript>This lesson needs JavaScript.</noscript>
 <script>window.__COURSE={{COURSE_JSON}};</script>
-<script>
-{{THEME_JS}}
-</script>
 {{KATEX_JS}}
+{{SIM_JS}}
 <script>
 {{JS}}
 </script>

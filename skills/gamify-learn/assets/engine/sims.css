@@ -1,0 +1,26 @@
+/* animated explainers. Colours come from the theme when it sets them. */
+.sim{position:relative;width:100%;height:100%;min-height:320px;overflow:hidden;border-radius:inherit;background:#000000;color:#edf5ff;font-family:inherit;touch-action:pan-y;display:flex;flex-direction:column}
+.sim .sv{position:relative;flex:1;min-height:0;cursor:grab}.sim .sv:active{cursor:grabbing}.sim canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sim .sl{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:14px;line-height:1.3;color:#ccdff6;text-shadow:0 0 6px #000000,0 0 2px #000000,0 1px 10px #000000;will-change:transform;transition:opacity .25s}
+.sim .sl b{font-weight:500;color:#ffffff}.sim .sl.big{font-size:19px;color:#ffffff}.sim .sl.hot{color:#b3d8ff}.sim .sl.num{font-variant-numeric:tabular-nums;font-size:13px}
+.sim .sc{flex:none;padding:12px 18px 4px;font-size:17px;line-height:1.45;min-height:3.2em;max-width:88ch;text-wrap:pretty}.sim .sc b{font-weight:550;color:#b3d8ff;font-variant-numeric:tabular-nums}
+.sim .sum{flex:none;padding:12px 18px 0;min-height:calc(3em + 12px);box-sizing:border-box;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums;color:#ccdff6}.sim .sum[hidden]{display:none}.sim .sl.two{text-align:center;color:#b3cbe6}.sim .sl.two b{font-size:19px;font-weight:550}.sim .sum b{color:#ffffff;font-weight:500}
+.sim .st{flex:none;display:flex;align-items:center;gap:10px;padding:6px 14px 12px;flex-wrap:wrap}
+.sim button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:22px;color:#ddedff;background:linear-gradient(180deg,rgb(130 189 255/.2),rgb(130 189 255/.07));box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 0 0 1px rgb(130 189 255/.16);transition:background .2s,transform .3s;-webkit-tap-highlight-color:transparent}
+.sim button:hover{background:linear-gradient(180deg,rgb(130 189 255/.34),rgb(130 189 255/.14))}.sim button:active{transform:scale(.94)}.sim button:focus-visible,.sim input:focus-visible{outline:2px solid #a4d0ff;outline-offset:2px}.sim button:disabled{opacity:.35;cursor:default}
+.sim button.pl{background:radial-gradient(60px 20px at 50% 0,rgb(255 255 255/.36),transparent),linear-gradient(180deg,#1387ff,#0d69c9 50%,#084990);color:#ffffff;box-shadow:0 10px 24px -10px #0075ef,inset 0 1px 0 rgb(255 255 255/.4)}
+.sim button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sim .sb{flex:1;min-width:120px;height:44px;display:flex;align-items:center}.sim input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+.sim input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#0069fb,#007cfb 60%,#b8dbff) 0/var(--v,0%) 100% no-repeat,#122030}
+.sim input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#122030}.sim input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:linear-gradient(90deg,#0069fb,#238fff)}
+.sim input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:radial-gradient(circle at 40% 25%,#ffffff,#9cccff 45%,#1661b3);box-shadow:0 4px 12px -2px #0075ef}
+.sim input[type=range]::-moz-range-thumb{border:0;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 25%,#ffffff,#9cccff 45%,#1661b3)}
+.sim .kn{flex:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 18px 4px}.sim .kn>div{display:flex;align-items:center;gap:8px;font-size:15px;color:#ccdff6}.sim .kn output{min-width:1.6em;text-align:center;font-size:19px;color:#ffffff;font-variant-numeric:tabular-nums}.sim .kn button{min-width:44px;font-size:20px}
+.sim .dg button{font-size:17px;font-variant-numeric:tabular-nums}.sim .dg button[aria-pressed=true]{background:linear-gradient(180deg,#0c77e9,#0d519d);color:#ffffff}
+@media(min-width:601px){.sim .kn{padding-bottom:2px}.sim .kn>div{font-size:14.5px}}
+@media(max-width:600px){.sim .sc{font-size:16px;padding:10px 14px 2px;min-height:5.6em}.sim .sl{font-size:12.5px}.sim .sl.big{font-size:15px}.sim .sl.num{font-size:12px}.sim .sum{font-size:13px;padding:8px 14px 0;min-height:calc(4.5em + 8px)}.sim .sl.two b{font-size:16px}.sim .kn{padding:0 10px 2px;gap:0 8px;display:grid;grid-template-columns:1fr 1fr}.sim .kn>div{justify-content:space-between;font-size:13.5px;gap:2px}.sim .kn .dg{grid-column:1/-1;justify-content:flex-start;gap:8px}}
+@media print{.sim .st,.sim .kn{display:none}}
+.sim.s2 .sv{cursor:default;min-height:240px}.sim .kr{flex:1 1 220px}.sim .kr input[type=range]{flex:1;min-width:90px}.sim .kr output{min-width:2.6em}@media(max-width:600px){.sim.s2 .sv{min-height:min(86vw,340px)}.sim .kn>.kr{grid-column:1/-1}}
+
+/* the open line is not about the animation: it steps back until the learner touches it or opens a line it belongs to */
+.sim{transition:opacity .3s}.sim.past{opacity:.32}.sim.past:hover,.sim.past:focus-within{opacity:1}

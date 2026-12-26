@@ -2,12 +2,11 @@
 (function(){
 'use strict';
 const D=window.__COURSE;
-const TH=window.__THEME;   /* theme.js: icons + plot line widths. Colours are CSS tokens, so a light/dark switch needs no redraw. */
 const tok=n=>'var(--'+n+')';
-const PL=Object.assign({grid:tok('g-grid'),axis:tok('g-axis'),ink:tok('g-ink'),halo:tok('g-halo'),at:tok('g-s0'),series:[0,1,2].map(i=>tok('g-s'+i))},TH.palette);
+const PL={lw:3.5,bw:1.5,mw:1.5,font:'inherit',grid:tok('g-grid'),axis:tok('g-axis'),ink:tok('g-ink'),halo:tok('g-halo'),at:tok('g-s0'),series:[0,1,2].map(i=>tok('g-s'+i))};
 const SLUG=(D.slug||D.title||'course').toString().toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40);
 const KEY='gamify_learn_'+SLUG+'_v1';
-let S={xp:0,streak:0,last:'',ans:{},cards:{},done:{},dumps:{},hooks:{},badges:{},calm:false,sfx:false,tmin:D.focus_minutes||15,combo:0,best:0,raids:0,seen:false,solves:{},spot:{},unlockAll:false,pos:{},rv:{},wu:{},cd:{},swipe:true,lastq:null};
+let S={last:'',ans:{},cards:{},done:{},dumps:{},hooks:{},calm:false,sfx:false,tmin:D.focus_minutes||15,seen:false,solves:{},spot:{},unlockAll:false,pos:{},rv:{},wu:{},cd:{},swipe:true,lastq:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=(el,q)=>el.querySelector(q), $$=(el,q)=>[...el.querySelectorAll(q)];
@@ -53,9 +52,6 @@ function fmt(s){
 const hasMath=s=>/\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)/.test(String(s).replace(/\\\$/g,'\u0003'));
 const fmtF=s=>String(s==null?'':s).replace(/\[\[(\d)\|([^\]]+)\]\]/g,'<b class="k$1">$2</b>');
 
-const icon=(name,px)=>TH.icons[name](px||3);
-const sprites=(...l)=>'<div class="sprites l">'+l.map(([n,p])=>icon(n,p)).join('')+'</div>';
-
 /* ---------- normalise course ---------- */
 const QUESTS=D.quests||[];const BANK={},CARDS={};
 QUESTS.forEach((q,i)=>{
@@ -79,7 +75,8 @@ function srcText(v,long){
 const questById=id=>QUESTS.find(q=>q.id===id);
 const qSrc=Qn=>Qn&&(Qn.source||(questById(Qn.quest)||{}).source);
 function buildSteps(q){
-  const out=[{t:'mission'}];const placed=new Set();let cardsPlaced=false;
+  /* the opening and closing screens appear only when the course wrote something for them */
+  const out=q.question||q.outcomes?[{t:'mission'}]:[];const placed=new Set();let cardsPlaced=false;
   if(q.n>1&&q.warmup!==false&&QUESTS.slice(0,q.n-1).some(p=>p.quiz.length))out.push({t:'warmup'});
   (q.steps||[]).forEach(s=>{
     if(s.type==='quiz'){const ids=(s.ids||q.quiz.map(x=>x.id.split('-').slice(1).join('-'))).map(x=>q.id+'-'+x);ids.forEach(id=>{if(BANK[id]&&!placed.has(id)){placed.add(id);out.push({t:'question',id})}})}
@@ -88,14 +85,14 @@ function buildSteps(q){
   });
   q.quiz.forEach(x=>{if(!placed.has(x.id))out.push({t:'question',id:x.id})});
   if(!cardsPlaced&&q.cardsList.length)out.push({t:'cards'});
-  out.push({t:'recap'});
+  if(q.recap||q.outcomes)out.push({t:'recap'});
   return out;
 }
 /* concept ledger: what is taught where, so the story stays in one direction and ideas can be relearned */
 const CON={};(D.concepts||[]).forEach(c=>{CON[c.id]=Object.assign({},c)});
 QUESTS.forEach((q,qi)=>q.steps.forEach((st,i)=>{(st.teaches||[]).forEach(id=>{CON[id]=CON[id]||{id,name:id.replace(/_/g,' ')};if(CON[id].quest==null){CON[id].quest=qi;CON[id].step=i}})}));
 const CONLIST=Object.values(CON).filter(c=>c.quest!=null).sort((a,b)=>a.quest-b.quest||a.step-b.step);
-const SOLVE={};QUESTS.forEach(q=>q.steps.forEach((st,i)=>{if(st.t==='solve')SOLVE[q.id+'-s'+i]={concepts:st.needs||[],quest:q.id,step:i,title:st.title}}));
+const SOLVE={};QUESTS.forEach(q=>q.steps.forEach((st,i)=>{if(st.t==='solve'||st.t==='unseen'||st.t==='net'&&st.mode!=='worked'&&st.mode)SOLVE[q.id+'-s'+i]={concepts:st.needs||[],quest:q.id,step:i,title:st.title}}));
 const cname=id=>(CON[id]&&CON[id].name)||id;
 const chips=ids=>ids.map(id=>'<span class="cchip">'+esc(cname(id))+'</span>').join(' ');
 function conceptNeeds(q){const qi=q.n-1,set=new Set(q.needs||[]);q.steps.forEach(st=>(st.needs||[]).forEach(c=>set.add(c)));return [...set].filter(c=>CON[c]&&CON[c].quest!=null&&CON[c].quest<qi)}
@@ -106,70 +103,58 @@ function mastery(cid){let n=0;
   return Math.min(3,n)}
 const FORCE=/[?&](reveal|selftest)/.test(location.search);
 const isLocked=i=>D.linear!==false&&!S.unlockAll&&!FORCE&&i>0&&!S.done[QUESTS[i-1].id];
-function track(cur){return '<div class="track">'+QUESTS.map((q,i)=>'<div class="tn '+(S.done[q.id]?'done':i===cur?'cur':'')+'" title="'+esc(q.title)+'"><span>'+(i+1)+'</span>'+(i===cur?'<em>YOU ARE HERE</em>':'')+'</div>').join('<s></s>')+'</div>'}
 
-/* ---------- audio (off by default) ---------- */
+/* ---------- sound (off by default) ---------- */
 let AC=null;
 function beep(seq){
   if(!S.sfx||S.calm)return;
   try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();let t=AC.currentTime;
-    seq.forEach(([f,d,type])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.9})}catch(e){}
+    seq.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.8})}catch(e){}
 }
-const SND={ok:()=>beep([[660,.09],[990,.14]]),bad:()=>beep([[180,.18,'sawtooth'],[130,.22,'sawtooth']]),lvl:()=>beep([[523,.1],[659,.1],[784,.1],[1047,.25]]),click:()=>beep([[440,.04]]),badge:()=>beep([[784,.1],[988,.1],[1319,.2]])};
+const SND={ok:()=>{beep([[660,.12],[990,.2]]);Ribbon.pulse(1)},bad:()=>beep([[220,.2],[175,.24]]),lvl:()=>{beep([[523,.1],[659,.1],[784,.24]]);Ribbon.pulse(1)},click:()=>beep([[520,.05]])};
+
+/* ---------- light: the rim of every pane follows the cursor, a finger, and the front of the progress ribbon ---------- */
+const root=document.getElementById('app'),hud=document.getElementById('hud'),navEl=document.getElementById('nav'),toasts=document.getElementById('toasts'),glCv=document.getElementById('ribbon');
+if(S.calm)document.body.classList.add('calm');
+const Rim=(()=>{let x=-999,y=-999,raf=0;
+  function run(){raf=0;const fx=Rim.front;document.querySelectorAll('.rim,.btn').forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight)return;
+    const near=x>r.left-240&&x<r.right+240&&y>r.top-240&&y<r.bottom+240,st=e.style;st.setProperty('--cx',near?Math.round(x-r.left)+'px':'-900px');st.setProperty('--cy',near?Math.round(y-r.top)+'px':'-900px');if(fx!=null&&e.classList.contains('rim')){st.setProperty('--lx',Math.round(fx-r.left)+'px');st.setProperty('--ly',Math.round(-r.top*.35)+'px')}})}
+  const ask=()=>{if(!raf)raf=requestAnimationFrame(run)};
+  addEventListener('pointermove',e=>{x=e.clientX;y=e.clientY;ask()},{passive:true});addEventListener('pointerdown',e=>{x=e.clientX;y=e.clientY;ask()},{passive:true});addEventListener('scroll',ask,{passive:true});
+  return{front:null,ask}})();
 
 /* ---------- chrome ---------- */
-const root=document.getElementById('app');
-const hud=document.getElementById('hud');
-const navEl=document.getElementById('nav');
-const toasts=document.getElementById('toasts');
-if(S.calm)document.body.classList.add('calm');
-const lvl=()=>Math.floor(S.xp/100)+1;
-let where='MAP';
-const SUN='<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.6"/><path d="M7.2 0h1.6v2.6H7.2zM7.2 13.4h1.6V16H7.2zM0 7.2h2.6v1.6H0zM13.4 7.2H16v1.6h-2.6zM1.8 2.9l1.1-1.1 1.8 1.8-1.1 1.1zM11.3 12.4l1.1-1.1 1.8 1.8-1.1 1.1zM1.8 13.1l1.8-1.8 1.1 1.1-1.8 1.8zM11.3 3.6l1.8-1.8 1.1 1.1-1.8 1.8z"/></svg>',
- MOON='<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.2 1A7 7 0 1 0 15 9.8 6 6 0 0 1 6.2 1z"/></svg>';
-const isDark=()=>document.documentElement.dataset.mode==='dark';
-function setMode(m){window.__MODE(m);renderHud()}
-window.__HUD=()=>renderHud();
+let where='Map';
+const IC=(p,f)=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"'+(f?' data-f':'')+'>'+p+'</svg>';
+const I_={menu:IC('<path d="M4 8h16M4 16h16"/>'),book:IC('<path d="M4 5.5c3-1 5.5-.7 8 1v12.500c-2.5-1.7-5-2-8-1zM20 5.500c-3-1-5.5-.7-8 1v12.500c2.5-1.7 5-2 8-1z"/>'),back:IC('<path d="M14.5 6l-6 6 6 6"/>'),back2:IC('<path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/>'),next2:IC('<path d="M6 6l6 6-6 6M13 6l6 6-6 6"/>'),next:IC('<path d="M9.5 6l6 6-6 6"/>'),map:IC('<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12"/>'),
+  ok:IC('<path d="M5 12.500l4.5 4.500L19 7.5"/>'),bad:IC('<path d="M12 7v6M12 16.700v.1"/><circle cx="12" cy="12" r="9"/>'),lock:IC('<rect x="6" y="11" width="12" height="8" rx="2.5"/><path d="M8.5 11V8.500a3.5 3.5 0 0 1 7 0V11"/>'),close:IC('<path d="M7 7l10 10M17 7L7 17"/>'),more:IC('<path d="M7 10l5 5 5-5"/>'),
+  mark:'<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e9ff"/><stop offset=".35" stop-color="#a56bff"/><stop offset=".7" stop-color="#5a19d8"/><stop offset="1" stop-color="#7ea0ff"/></linearGradient></defs><path d="M25 10.500C22.5 6.5 17 5 12.5 7.500S6 16 8.5 20.500s8.5 6 12.5 3.500c2.5-1.5 4-4 4-7h-8" fill="none" stroke="url(#mk)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+function stepName(s,q){const t=s.title||s.prompt||s.q||'';return t?String(t):s.t==='mission'?'Start':s.t==='question'?'Question':s.t==='cards'?'Flashcards':s.t==='recap'?'Recap':s.t==='warmup'?'Warm-up':s.t==='dump'?'Brain dump':s.t==='net'?'Fill the table':s.t==='solve'?'Your turn':'Step'}
 function renderHud(){
-  const seg=Math.floor((S.xp%100)/10);
-  hud.innerHTML='<span class="brand" data-a="map">'+icon('hero',2)+'<span>'+esc(D.title)+'</span></span><span class="where">'+esc(where)+'</span><span class="sp"></span>'+
-   '<span class="combo">'+(S.combo>=2?'COMBO x'+S.combo:'')+'</span>'+
-   '<span class="stat">'+icon('bolt',2)+'LV <b>'+lvl()+'</b></span><span class="xpbar" title="'+(S.xp%100)+' / 100 XP to next level">'+Array.from({length:10},(_,i)=>'<i class="'+(i<seg?'on':'')+'"></i>').join('')+'</span>'+
-   '<span class="stat">'+icon('coin',2)+'<b>'+S.xp+'</b></span><span class="stat">'+icon('flame',2)+'<b>'+S.streak+'</b></span>'+
-   '<button class="hbtn'+(timerRun?' on':'')+'" data-a="timer" title="Focus timer (T)">'+(timerRun?'FOCUS ':'TIMER ')+tFmt()+'</button>'+
-   '<button class="hbtn" data-a="mode" title="Light or dark" aria-label="Switch to '+(isDark()?'light':'dark')+' mode">'+(isDark()?SUN:MOON)+'</button><button class="hbtn" data-a="gloss" title="Glossary (G)">GLOSS</button><button class="hbtn" data-a="menu" title="Settings">MENU</button>';
+  const q=V.v==='quest'&&QUESTS[V.q],n=q?q.steps.length:0;
+  hud.className='hud'+(q?' inq':'');
+  hud.innerHTML='<button class="ib brand" data-a="map" title="Map (H)" aria-label="Map">'+I_.mark+'</button><span class="where">'+esc(q?q.title:V.v==='map'?'':where)+'</span>'+
+   (q?'<button class="line" data-a="steps" title="All steps of this quest" aria-label="Step '+(V.i+1)+' of '+n+'. Show all steps"><i style="--p:'+(V.i+1)/n+'"></i></button><button class="cnt" data-a="steps" tabindex="-1" aria-hidden="true"><b>'+(V.i+1)+'</b> / '+n+'</button>':'<span class="sp"></span>')+
+   (timerRun?'<button class="ib tm" data-a="timer" title="Stop the focus timer">'+tFmt()+'</button>':'')+
+   '<button class="ib" data-a="gloss" title="Glossary (G)" aria-label="Glossary">'+I_.book+'</button><button class="ib" data-a="menu" title="Menu" aria-label="Menu">'+I_.menu+'</button>';
   document.documentElement.style.setProperty('--hud',hud.offsetHeight+'px');
+  const L=$(hud,'.line');
+  if(L){const f=(V.i+1)/n,r=L.getBoundingClientRect();Rim.front=r.left+r.width*f;Ribbon.mode('line',L);Ribbon.fill(f>=1?1.02:f)}else{Rim.front=null;Ribbon.mode(V.v==='map'?'map':'off')}
+  document.body.dataset.v=V.v;Rim.ask();
 }
 hud.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
-  if(k==='map')go({v:'map'});else if(k==='timer')tToggle();else if(k==='mode')setMode(isDark()?'light':'dark');else if(k==='gloss')glToggle(true);else if(k==='menu')menu();});
-function toast(msg,cls){const t=document.createElement('div');t.className='toast '+(cls||'');t.textContent=msg;toasts.appendChild(t);setTimeout(()=>t.remove(),2600)}
-function confetti(n){if(S.calm)return;const cols=PL.conf;for(let i=0;i<(n||40);i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=tok(cols[i%cols.length]);c.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),2200)}}
-function touch(){const t=today();if(S.last!==t){S.streak=(S.last&&dnum(t)-dnum(S.last)===1)?S.streak+1:1;S.last=t;if(S.streak>=3)award('streak3');if(S.streak>=7)award('streak7')}}
-function addXP(n,why){
-  if(!n)return;touch();const before=lvl();S.xp+=n;save();renderHud();toast('+'+n+' XP  '+why);
-  if(lvl()>before){SND.lvl();confetti(50);levelUp()}
-}
-function levelUp(){
-  const o=overlay('<div class="panel lvl"><div class="sprites">'+icon('star',6)+icon('trophy',6)+icon('star',6)+'</div><div class="big2">LEVEL '+lvl()+'!</div><p>Your brain just got a stronger save file. Keep going or take a break: both are wins.</p><button class="btn" data-x>CONTINUE</button></div>');
-  o.classList.add('lvlov');setTimeout(()=>o.remove(),4500);
-}
-const BADGES={
- first:['book','FIRST BLOOD','Answer your first question right'],
- combo5:['bolt','COMBO x5','Five right answers in a row'],
- clear1:['flag','LEVEL CLEAR','Finish a quest'],
- perfect:['star','PERFECT','Ace a quest quiz on first tries'],
- boss:['boss','BOSS SLAYER','Win a boss raid with 80%+'],
- streak3:['flame','3-DAY STREAK','Study on 3 days in a row'],
- streak7:['flame','7-DAY STREAK','Study on 7 days in a row'],
- comeback:['heart','COMEBACK','Fix every missed question in a retry'],
- allclear:['trophy','ALL CLEAR','Finish every quest']
-};
-function award(id){if(S.badges[id])return;S.badges[id]=today();save();SND.badge();toast('BADGE: '+BADGES[id][1],'bd2')}
+  if(k==='map')go({v:'map'});else if(k==='timer')tToggle();else if(k==='gloss')glToggle(true);else if(k==='menu')menu();else if(k==='steps')stepList()});
+function stepList(){const q=QUESTS[V.q];const o=overlay('<h2>'+esc(q.title)+'</h2><ol class="slist">'+q.steps.map((s,i)=>'<li><button data-i="'+i+'"'+(i===V.i?' aria-current="step"':'')+'><span class="n">'+(i+1)+'</span><span>'+fmt(s.t==='question'?BANK[s.id].q:stepName(s,q))+'</span></button></li>').join('')+'</ol>');
+  o.classList.add('steps');o.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){o.remove();go({v:'quest',q:V.q,i:+b.dataset.i})}});const c=$(o,'[aria-current]');c&&c.scrollIntoView({block:'center'})}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;toasts.appendChild(t);setTimeout(()=>t.remove(),2600)}
+/* the day you last studied; nothing is counted or scored */
+function touch(){S.last=today();save()}
 
 /* ---------- overlay helpers ---------- */
 function overlay(html,opts){
-  const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="box">'+html+'</div>';document.body.appendChild(o);
-  o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-x]')){o.remove();opts&&opts.close&&opts.close()}});
+  const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="box g rim" role="dialog" aria-modal="true"><button class="ib x" data-x aria-label="Close">'+I_.close+'</button>'+html+'</div>';document.body.appendChild(o);const was=document.activeElement;
+  const rm=o.remove.bind(o);o.remove=()=>{rm();try{was&&was.focus({preventScroll:true})}catch(e){}};
+  o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-x]')){o.remove();opts&&opts.close&&opts.close()}});setTimeout(()=>{const x=$(o,'.x');if(o.isConnected&&!o.contains(document.activeElement))x.focus({preventScroll:true})},30);Rim.ask();
   return o;
 }
 const topOverlay=()=>[...document.querySelectorAll('.ov')].pop();
@@ -178,42 +163,37 @@ const topOverlay=()=>[...document.querySelectorAll('.ov')].pop();
 function glToggle(on){
   const ex=document.querySelector('.ov.gl');if(ex){ex.remove();if(!on)return}
   if(!on)return;
-  const o=overlay('<div class="panel"><h2>Glossary</h2><p class="mut sm">Every term and symbol in this course. Type to search. Esc closes.</p><input type="text" placeholder="search..." autocomplete="off"><div class="gl-list"></div><p style="margin-top:14px"><button class="btn ghost sm2" data-x>CLOSE</button></p></div>');
+  const o=overlay('<h2>Glossary</h2><input type="text" placeholder="Search a term or symbol" aria-label="Search" autocomplete="off"><div class="gl-list"></div>');
   o.classList.add('gl');const inp=$(o,'input'),list=$(o,'.gl-list');
   const G=D.glossary||[];
   const draw=()=>{const q=inp.value.trim().toLowerCase();const it=G.filter(g=>!q||(g.term+' '+g.meaning+' '+(g.where||'')).toLowerCase().includes(q));
-    list.innerHTML=it.map(g=>'<div class="it"><div class="t">'+fmtF(g.term)+'</div><div>'+fmt(g.meaning)+'</div>'+(g.where?'<div class="w">'+esc(g.where)+'</div>':'')+'</div>').join('')||'<p class="mut">'+(G.length?'No match. Try a shorter word.':'This course has no glossary yet.')+'</p>'};
-  inp.oninput=draw;draw();setTimeout(()=>inp.focus(),30);
+    list.innerHTML=it.map(g=>'<div class="it"><div class="t">'+fmtF(g.term)+'</div><div>'+fmt(g.meaning)+(g.where?' <span class="mut">'+esc(g.where)+'</span>':'')+'</div></div>').join('')||'<p class="mut">'+(G.length?'No match. Try a shorter word.':'This course has no glossary yet.')+'</p>'};
+  inp.oninput=draw;draw();inp.focus();
 }
 
-/* ---------- focus timer ---------- */
+/* ---------- focus timer (Menu, or T) ---------- */
 let tLeft=S.tmin*60,timerRun=null;
 const tFmt=()=>pad(Math.floor(tLeft/60))+':'+pad(tLeft%60);
 function tToggle(){
   if(timerRun){clearInterval(timerRun);timerRun=null}
-  else timerRun=setInterval(()=>{tLeft--;if(tLeft<=0){clearInterval(timerRun);timerRun=null;tLeft=S.tmin*60;breakScreen()}renderHud()},1000);
+  else timerRun=setInterval(()=>{tLeft--;if(tLeft<=0){clearInterval(timerRun);timerRun=null;tLeft=S.tmin*60;breakScreen()}const b=$(hud,'.tm');b&&timerRun?b.textContent=tFmt():renderHud()},1000);
   renderHud();
 }
-function breakScreen(){
-  SND.lvl();
-  overlay('<div class="panel red"><h2>BREAK TIME</h2><p>Stand up for 60 seconds: walk, stretch, drink water. A short bout of movement gave small, short-lived attention boosts in some studies (the evidence is modest). Then come back for one more block.</p><button class="btn good" data-x>I MOVED. BACK TO WORK</button></div>',{close:()=>addXP(5,'took a break')});
-}
+function breakScreen(){SND.lvl();overlay('<h2>Time for a break</h2><p>Stand up for a minute: walk, stretch, drink water. Then do one more block.</p><button class="btn" data-x>Back to work</button>')}
 
-/* ---------- menu / settings ---------- */
-const onoff=(label,key)=>'<div class="row2"><span>'+label+'</span><button class="btn sm2 ghost" data-sw="'+key+'">'+(S[key]?'ON':'OFF')+'</button></div>';
+/* ---------- menu ---------- */
+const onoff=(label,key)=>'<div class="row2"><span>'+label+'</span><button class="sw" role="switch" aria-checked="'+!!S[key]+'" aria-label="'+label+'" data-sw="'+key+'"><i></i></button></div>';
 function menu(){
-  const o=overlay('<div class="panel menu"><h2>Settings</h2>'+
-   '<div class="row2"><span>Look</span><span>'+['system','light','dark'].map(m=>'<button class="btn sm2 '+(window.__MODE()===m?'blue':'ghost')+'" data-mode="'+m+'">'+m+'</button>').join(' ')+'</span></div>'+
-   onoff('Sound effects (8-bit beeps)','sfx')+onoff('Calm mode (no motion, no sound)','calm')+onoff('Swipe sideways to go next / back (turn off if it ever fires by mistake)','swipe')+onoff('Unlock every quest (skips the one-direction path)','unlockAll')+
-   '<div class="row2"><span>Focus block length</span><span><button class="btn sm2 ghost" data-m="t10">10</button> <button class="btn sm2 ghost" data-m="t15">15</button> <button class="btn sm2 ghost" data-m="t25">25</button> min</span></div>'+
-   '<div class="row2"><span>Save file (progress lives in this browser)</span><span><button class="btn sm2 blue" data-m="exp">EXPORT</button> <button class="btn sm2 ghost" data-m="imp">IMPORT</button></span></div>'+
-   '<div class="row2"><span>How this works + the research</span><button class="btn sm2 ghost" data-m="about">OPEN</button></div>'+
-   '<div class="row2"><span>Start over</span><button class="btn sm2" data-m="reset">RESET</button></div>'+
-   '<p style="margin-top:14px"><button class="btn" data-x>CLOSE</button></p></div>');
-  o.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-sw],[data-mode]');if(!b)return;const m=b.dataset.m,sw=b.dataset.sw;
-    if(b.dataset.mode){setMode(b.dataset.mode);$$(o,'[data-mode]').forEach(x=>{x.classList.toggle('blue',x===b);x.classList.toggle('ghost',x!==b)})}
-    else if(sw){S[sw]=!S[sw];save();b.textContent=S[sw]?'ON':'OFF';SND.ok();document.body.classList.toggle('calm',S.calm);if(sw==='unlockAll'&&V.v==='map')render()}
-    else if(/^t\d+$/.test(m)){S.tmin=+m.slice(1);tLeft=S.tmin*60;save();renderHud();toast('Focus block: '+S.tmin+' min')}
+  const o=overlay('<h2>Menu</h2><div class="menu">'+
+   onoff('Calm mode: no motion, no sound','calm')+onoff('Sounds','sfx')+onoff('Swipe sideways for next and back','swipe')+onoff('Unlock every quest','unlockAll')+
+   '<div class="row2"><span>Focus timer</span><span class="row">'+[10,15,25].map(m=>'<button class="btn ghost sm2" data-m="t'+m+'">'+m+' min</button>').join('')+(timerRun?'<button class="btn ghost sm2" data-m="stop">Stop</button>':'')+'</span></div>'+
+   '<div class="row2"><span>Progress, saved in this browser</span><span class="row"><button class="btn ghost sm2" data-m="exp">Export</button><button class="btn ghost sm2" data-m="imp">Import</button><button class="btn ghost sm2" data-m="reset">Reset</button></span></div>'+
+   '<div class="row2"><span>How this works</span><button class="btn ghost sm2" data-m="about">Open</button></div></div>'+
+   '<p class="mut sm">Keys: Space or right arrow is one step forward, left arrow is one step back, Page Up and Page Down change the page, A to D answers, H map, R review, G glossary, T timer.</p>');
+  o.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-sw]');if(!b)return;const m=b.dataset.m,sw=b.dataset.sw;
+    if(sw){S[sw]=!S[sw];save();b.setAttribute('aria-checked',S[sw]);document.body.classList.toggle('calm',S.calm);Ribbon.calm(S.calm);SND.ok();if(sw==='unlockAll'&&V.v==='map')render()}
+    else if(/^t\d+$/.test(m)){S.tmin=+m.slice(1);tLeft=S.tmin*60;save();if(!timerRun)tToggle();else renderHud();o.remove()}
+    else if(m==='stop'){tToggle();o.remove()}
     else if(m==='exp'){const blob=new Blob([JSON.stringify({key:KEY,state:S},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=SLUG+'-progress.json';a.click()}
     else if(m==='imp'){const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);Object.assign(S,j.state||j);save();location.reload()}catch(err){toast('That file is not a progress file')}};r.readAsText(f.files[0])};f.click()}
     else if(m==='about'){o.remove();about()}
@@ -221,255 +201,333 @@ function menu(){
   });
 }
 function about(){
-  overlay('<div class="panel"><h2>How this works</h2>'+
-  '<ul class="lines"><li><b>One direction.</b> Quests unlock in order. Each idea is taught once, in the place where you are ready for it, and later quests reuse it.</li><li><b>Relearning on purpose.</b> Every quest opens with a warm-up from earlier quests, and your skill line shows each concept filling up as you get it right again and again.</li><li><b>Short quests.</b> One idea per screen, about '+(QUESTS[0]?QUESTS[0].minutes:12)+' minutes per quest. Press SPACE, tap the red button, or swipe left to reveal the next piece. On a phone, swipe right to go back.</li>'+
-  '<li><b>Predict, learn, test.</b> Guess first, read, then quiz yourself. Testing yourself is one of the best-supported study methods.</li>'+
-  '<li><b>Wrong answers are data.</b> Misses go to a retry list and come back in boss raids.</li>'+
-  '<li><b>Spaced review.</b> Flashcards return after 1, 2, 4, 7 and 14 days if you rate them honestly.</li>'+
-  '<li><b>Games on top.</b> XP, levels, streaks and badges give instant feedback. Turn on Calm mode if they distract you.</li></ul>'+
-  '<div class="co trap"><small>HONEST LIMITS</small>Many studies behind these choices are small or done with children, and results vary person to person. Gamification effects are mixed. This is a study tool, not a treatment. See references/evidence.md in the repo for sources.</div>'+
-  (D.about?'<div class="co ana"><small>ABOUT THIS COURSE</small>'+fmt(D.about)+'</div>':'')+
-  '<button class="btn" data-x>BACK</button></div>');
+  overlay('<h2>How this works</h2><ul class="lines"><li><b>One idea per screen.</b> Press Space or Next for the next piece, Back to take one piece away again. Prev page and Next page jump between pages without replaying anything. Finished steps fold to one line; press a line to open it again.</li>'+
+  '<li><b>Guess, see it move, work it out, then try one you have not seen.</b> Testing yourself is one of the best-supported ways to remember.</li>'+
+  '<li><b>Wrong answers come back.</b> Missed questions go to a retry list. Flashcards return after 1, 2, 4, 7 and 14 days.</li>'+
+  '<li><b>Progress is by skill.</b> A skill fills up when you get it right in different places.</li></ul>'+(D.about?'<p class="mut">'+fmt(D.about)+'</p>':''));
 }
 
 /* ---------- routing ---------- */
-let V={v:'title'};
-/* v.back = arrived by BACK (show the whole page, nothing to re-reveal). The place in each quest is saved so START / CONTINUE on the map can resume. */
-function go(v){if(v.v==='quest'&&isLocked(v.q)){toast('Locked: finish the previous quest first. One direction keeps the story clear.');v={v:'map'}}V=v;if(v.v==='quest'){S.seen=true;if(!FORCE){S.pos[QUESTS[v.q].id]=v.i;S.lastq={q:v.q,i:v.i};save()}}render();window.scrollTo(0,0);try{history.replaceState(null,'','#'+(v.v==='quest'?'q'+(v.q+1)+'/'+(v.i+1):v.v))}catch(e){}}
-/* where a quest would resume: saved step, or the start when it is finished (the recap is the last step) or never begun */
+let V={v:'map'};
+/* v.at = 'end': the page stands at its last step, nothing moves (v.back is set with it). 'start': step 1. Neither: resume where it was. The place in each quest is saved so the map can resume. */
+function go(v){v.back=v.at==='end';if(v.v==='title')v={v:'map'};if(v.v==='quest'&&isLocked(v.q)){toast('Finish the quest before this one first, or unlock all quests in the menu.');v={v:'map'}}V=v;if(v.v==='quest'){S.seen=true;touch();if(!FORCE){S.pos[QUESTS[v.q].id]=v.i;S.lastq={q:v.q,i:v.i};save()}}render();window.scrollTo(0,0);try{history.replaceState(null,'','#'+(v.v==='quest'?'q'+(v.q+1)+'/'+(v.i+1):v.v))}catch(e){}}
+/* where a quest would resume: saved step, or the start when it is finished or never begun */
 function resumeAt(q){const i=S.pos[q.id]||0;return(i>0&&i<q.steps.length-1)?i:0}
 const isStarted=q=>resumeAt(q)>0;
 const qIdx=id=>QUESTS.findIndex(q=>q.id===id);
 function questDone(q){return !!S.done[q.id]}
-function qStats(q){const ids=q.quiz.map(x=>x.id);const tried=ids.filter(i=>S.ans[i]).length;const first=ids.filter(i=>S.ans[i]&&S.ans[i].first).length;return{tried,first,n:ids.length,pc:ids.length?Math.round(100*tried/ids.length):0,acc:tried?first/ids.length:0}}
+function qStats(q){const ids=q.quiz.map(x=>x.id);const tried=ids.filter(i=>S.ans[i]).length;const first=ids.filter(i=>S.ans[i]&&S.ans[i].first).length;return{tried,first,n:ids.length}}
 const dueIds=()=>Object.keys(S.cards).filter(id=>CARDS[id]&&S.cards[id].due<=today());
 const missIds=()=>Object.keys(S.ans).filter(id=>S.ans[id].last===false&&BANK[id]);
-
 function render(){
-  navEl.innerHTML='';document.title=D.title;
-  const fn={title:rTitle,map:rMap,quest:rQuest,review:rReview,raid:rRaid,retry:rRetry}[V.v];
-  if(V.v!=='quest')where=V.v==='map'?'MAP':V.v==='title'?'TITLE':V.v.toUpperCase();
-  fn();renderHud();
-}
-
-/* ---------- title ---------- */
-function rTitle(){
-  const started=S.seen||S.xp>0;
-  const lq=S.lastq&&QUESTS[S.lastq.q],resume=lq&&!S.done[lq.id]&&isStarted(lq)?{q:S.lastq.q,i:resumeAt(lq)}:null;
-  root.innerHTML='<div class="panel title"><div class="sprites">'+icon('hero',8)+icon('star',8)+icon('boss',6)+'</div>'+
-   '<div class="logo">'+esc(D.title)+'</div><div class="sub">'+fmt(D.subtitle||'A game-style study run. Short quests, instant feedback, spaced review.')+'</div>'+
-   '<div class="row"><button class="btn big" data-a="start">'+(resume?'CONTINUE: <span class="ut">Quest '+(resume.q+1)+', step '+(resume.i+1)+'</span>':started?'CONTINUE':'START GAME')+'</button>'+(resume?'<button class="btn ghost" data-a="map">WORLD MAP</button>':'')+'<button class="btn ghost" data-a="about">HOW IT WORKS</button></div>'+
-   '<div class="press">'+(started?'WELCOME BACK':'PRESS START')+'</div></div>';
-  root.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;SND.click();const k=a.dataset.a;if(k==='start')go(resume?{v:'quest',q:resume.q,i:resume.i}:{v:'map'});else if(k==='map')go({v:'map'});else about()};
+  dropSim();navEl.innerHTML='';document.title=D.title;root.onclick=null;root.className='v-'+V.v;
+  const fn={map:rMap,quest:rQuest,review:rReview,raid:rRaid,retry:rRetry}[V.v]||rMap;
+  if(V.v!=='quest')where={map:'Map',review:'Review',raid:'Mixed test',retry:'Retry misses'}[V.v];
+  renderHud();fn();Rim.ask();
 }
 
 /* ---------- map ---------- */
-function nextBest(){
-  const due=dueIds().length;
-  if(due)return{t:'REVIEW '+due+' CARD'+(due>1?'S':'')+' (3 MIN)',go:{v:'review'}};
-  const nq=QUESTS.find(q=>!questDone(q));
-  if(nq){const started=isStarted(nq);return{t:(started?'CONTINUE: ':'START: ')+nq.title,go:{v:'quest',q:qIdx(nq.id),i:resumeAt(nq)},q:nq}}
-  return{t:'BOSS RAID: TEST EVERYTHING',go:{v:'raid'}};
-}
 function solveLoc(id){const x=SOLVE[id];return x?{v:'quest',q:qIdx(x.quest),i:x.step}:{v:'map'}}
 function rMap(){
-  const nb=nextBest(),m=missIds().length,due=dueIds().length;
-  const tot=Object.keys(S.ans).length,right=Object.values(S.ans).filter(a=>a.last).length;
-  const sids=Object.keys(SOLVE),sdone=sids.filter(id=>S.solves[id]&&S.solves[id].r!=='no').length,redo=sids.filter(id=>S.solves[id]&&S.solves[id].r==='no');
-  const cards=QUESTS.map((q,i)=>{const st=qStats(q),lock=isLocked(i);const stars=questDone(q)?(st.n&&st.first===st.n?3:st.acc>=.7?2:1):0;
-    const at=resumeAt(q),begun=isStarted(q),n=q.steps.length;
-    const btns=lock?'':(begun?'<button class="btn sm2" data-go="'+i+'" data-at="'+at+'">CONTINUE  <span class="ut">step '+(at+1)+' of '+n+'</span></button><button class="btn ghost sm2" data-go="'+i+'" data-at="0">START OVER</button>':'<button class="btn sm2" data-go="'+i+'" data-at="0">'+(questDone(q)?'REPLAY':'START')+'</button>');
-    return '<div class="qc'+(questDone(q)?' done':'')+(lock?' locked':'')+(begun&&!questDone(q)?' begun':'')+(nb.q&&nb.q.id===q.id?' rec':'')+'" data-q="'+i+'"><span class="w">WORLD '+esc(q.world)+(lock?'  LOCKED':'')+'</span>'+(q.source?'<div class="src">'+srcText(q.source)+'</div>':'')+'<h3>'+esc(q.title)+'</h3>'+(q.question?'<div class="qs">? '+fmt(q.question)+'</div>':'')+'<div class="stars">'+[1,2,3].map(k=>'<span'+(k<=stars?'':' class="off"')+'>'+icon('star',3)+'</span>').join('')+'</div><div class="m">'+q.minutes+' min  |  '+n+' screens  |  '+q.quiz.length+' quiz Qs</div><div class="pb"><i style="width:'+(begun&&!questDone(q)?Math.round(100*at/(n-1)):questDone(q)?100:0)+'%"></i></div><div class="qbtns">'+btns+'</div></div>'}).join('');
-  const bd=Object.keys(BADGES).map(k=>'<div class="bd'+(S.badges[k]?'':' lock')+'">'+icon(BADGES[k][0],3)+'<span><b>'+BADGES[k][1]+'</b><br>'+BADGES[k][2]+'</span></div>').join('');
-  const tree=CONLIST.length?'<div class="panel"><h2>Skill line</h2><p class="mut sm" style="margin-bottom:10px">Every concept, in the order you learn it. Pips fill when you answer questions about it correctly across different quests: that is the relearning.</p><div class="tree">'+CONLIST.map(c=>{const mp=mastery(c.id);return '<span class="cn m'+mp+'" title="Taught in quest '+(c.quest+1)+'"><b>'+esc(c.name)+'</b><span class="pips">'+[0,1,2].map(k=>'<i class="pp'+(k<mp?' on':'')+'"></i>').join('')+'</span></span>'}).join('')+'</div></div>':'';
-  root.innerHTML='<div class="panel"><div class="chips"><span class="chip r">WORLD MAP</span></div><h1>'+esc(D.title)+'</h1><p class="mut" style="margin-top:8px">'+fmt(D.subtitle||'')+'</p>'+track(-1)+
-   '<div class="stats"><span class="stat2">'+icon('bolt',2)+'LV <b>'+lvl()+'</b></span><span class="stat2">'+icon('coin',2)+'<b>'+S.xp+'</b> XP</span><span class="stat2">'+icon('flame',2)+'STREAK <b>'+S.streak+'</b></span><span class="stat2">ANSWERED <b>'+tot+'</b>  RIGHT LAST TIME <b>'+right+'</b></span>'+(sids.length?'<span class="stat2">SOLVED <b>'+sdone+'/'+sids.length+'</b></span>':'')+(sids.length&&D.solve_rating==='guide'?'<span class="stat2">ON MY OWN <b>'+sids.filter(id=>S.solves[id]&&S.solves[id].r==='got').length+'</b></span>':'')+'</div>'+
-   '<div class="row"><button class="btn big" data-a="nb">'+(nb.q?esc(nb.t.slice(0,nb.t.length-nb.q.title.length))+'<span class="ut">'+esc(nb.q.title)+'</span>':esc(nb.t))+'</button><button class="btn ghost sm2" data-a="review">DAILY REVIEW ('+due+')</button><button class="btn ghost sm2" data-a="retry">RETRY MISSES ('+m+')</button>'+(redo.length?'<button class="btn ghost sm2" data-a="redo">REDO SOLVES ('+redo.length+')</button>':'')+'<button class="btn blue sm2" data-a="raid">BOSS RAID</button></div>'+
-   '<div class="todo"><span>Before you start (optional):</span><label><input type="checkbox">phone out of reach</label><label><input type="checkbox">water</label><label><input type="checkbox">60 s of movement</label><label><input type="checkbox">timer on (T)</label></div></div>'+
-   '<div class="qgrid">'+cards+'</div>'+tree+
-   '<div class="panel" style="margin-top:34px"><h2>Badges</h2><div class="badges">'+bd+'</div></div>';
-  /* only the buttons open a quest (a stray tap or scroll on a card does nothing) */
+  const m=missIds().length,due=dueIds().length,nq=QUESTS.find((q,i)=>isStarted(q)&&!questDone(q))||QUESTS.find(q=>!questDone(q));
+  const sids=Object.keys(SOLVE),redo=sids.filter(id=>S.solves[id]&&S.solves[id].r==='no'),own=sids.filter(id=>S.solves[id]&&S.solves[id].r==='got').length;
+  const rows=QUESTS.map((q,i)=>{const st=qStats(q),lock=isLocked(i),at=resumeAt(q),begun=isStarted(q)&&!questDone(q),n=q.steps.length,ss=sids.filter(id=>SOLVE[id].quest===q.id),got=ss.filter(id=>S.solves[id]&&S.solves[id].r!=='no').length;
+    const p=questDone(q)?1:begun?at/(n-1):0,fact=[n+' screens',ss.length?'solved '+got+' of '+ss.length:'',st.n?'questions '+st.first+' of '+st.n:''].filter(Boolean).join(', ');
+    return '<li class="qr'+(q===nq?' g rim now':'')+(lock?' locked':'')+'"><span class="num">'+(questDone(q)?I_.ok:lock?I_.lock:i+1)+'</span><div><h3>'+esc(q.title)+'</h3><p class="mut">'+fact+(q.source?' <span class="src">'+srcText(q.source)+'</span>':'')+'</p><span class="tube"><i style="--p:'+p.toFixed(3)+'"></i></span></div>'+
+     '<span class="qb">'+(lock?'':(begun?'<button class="ib t" data-go="'+i+'" data-at="0">Restart</button>':'')+'<button class="btn ghost sm2" data-go="'+i+'" data-at="'+(begun?at:0)+'" aria-label="Open '+esc(q.title)+'">'+(begun?'Step '+(at+1):questDone(q)?'Again':'Open')+'</button>')+'</span></li>'}).join('');
+  const tree=CONLIST.length?'<section class="skills"><h2>Progress by skill</h2><div class="tree">'+CONLIST.map(c=>{const mp=mastery(c.id);return '<span class="cn"><span class="tube"><i style="--p:'+mp/3+'"></i></span>'+esc(c.name)+'</span>'}).join('')+'</div></section>':'';
+  const at=nq&&isStarted(nq)?resumeAt(nq):0;
+  root.innerHTML='<div class="map"><header><h1>'+esc(D.title)+'</h1>'+(D.subtitle?'<p class="lead">'+fmt(D.subtitle)+'</p>':'')+
+   '<div class="row">'+(nq?'<button class="btn big" data-a="nq">'+(at?'Continue at step '+(at+1):S.seen?'Next quest':'Start')+I_.next+'</button>':'<button class="btn big" data-a="raid">Mixed test'+I_.next+'</button>')+'</div>'+
+   '<div class="row q2">'+(due?'<button class="btn ghost sm2" data-a="review">Review '+due+' card'+(due>1?'s':'')+'</button>':'')+(m?'<button class="btn ghost sm2" data-a="retry">Retry '+m+' miss'+(m>1?'es':'')+'</button>':'')+(redo.length?'<button class="btn ghost sm2" data-a="redo">Redo '+redo.length+' problem'+(redo.length>1?'s':'')+'</button>':'')+(nq&&Object.keys(BANK).length?'<button class="btn ghost sm2" data-a="raid">Mixed test</button>':'')+'</div>'+
+   (sids.length&&own?'<p class="mut">'+own+' of '+sids.length+' problems solved on your own.</p>':'')+tree+'</header><ol class="ql'+(QUESTS.length>9?' two':'')+'">'+rows+'</ol></div>';
   root.onclick=e=>{const g=e.target.closest('[data-go]');if(g){SND.click();go({v:'quest',q:+g.dataset.go,i:+g.dataset.at});return}
     const a=e.target.closest('[data-a]');if(!a)return;SND.click();const k=a.dataset.a;
-    if(k==='nb')go(nb.go);else if(k==='redo')go(solveLoc(redo[0]));else go({v:k})};
-  root.onkeydown=null;
+    if(k==='nq')go({v:'quest',q:qIdx(nq.id),i:at});else if(k==='redo')go(solveLoc(redo[0]));else go({v:k})};
 }
 
 /* ---------- quest runner ---------- */
-let gated=false,reveals=[],shown=0;
+let gated=false,reveals=[],shown=0,CTL=null,SIM=null;
+function dropSim(){if(SIM){try{SIM.dispose()}catch(e){}SIM=null}}
+/* one simulation at a time. It draws its own controls and caption; the deck only tells it which step to show (`at`) */
+function mountSim(b,s){const el=$(b,'.simbox');if(!el)return;
+  if(!window.Sim){el.innerHTML='<p class="mut">The moving picture for this step is not in this file.</p>';return}
+  try{SIM=window.Sim.mount(el,s.sim,{onCaption:()=>{},onStep:()=>{},calm:!!S.calm||document.body.classList.contains('static')})}catch(e){el.innerHTML='<p class="mut">This picture needs WebGL. The text holds every number.</p>'}}
+const simGo=el=>{if(!SIM||!el||el.dataset.at==null)return;const n=+el.dataset.at,r=document.querySelector('.sim');if(r)r.classList.toggle('past',n<0);if(n>=0&&SIM.i!==n)try{SIM.go(n)}catch(e){}};
+/* the picture stands at the end of its step, without playing */
+const simEnd=L=>{const el=[...L].reverse().find(x=>x.dataset.at!=null);if(!SIM||!el)return;const n=+el.dataset.at,m=Math.max(0,...L.map(x=>+x.dataset.at||0)),r=document.querySelector('.sim');if(r)r.classList.toggle('past',n<0);try{SIM.end?SIM.end(n<0?m:n):SIM.go(n<0?m:n)}catch(e){}};
+const REN={mission:sMission,predict:sPredict,idea:sIdea,decode:sDecode,worked:sWorked,lab:sLab,figure:sIdea,dump:sDump,question:sQuestion,cards:sCards,recap:sRecap,html:sHtml,warmup:sWarmup,flow:sFlow,compare:sCompare,solve:sSolve,code:sIdea,proof:sProof,graph:sGraph,spot:sSpot,net:sNet,unseen:sUnseen};
 function rQuest(){
-  const q=QUESTS[V.q],s=q.steps[V.i];where='Q'+q.n+'  '+(V.i+1)+'/'+q.steps.length;
-  gated=false;
-  const chip=({mission:'MISSION',predict:'PREDICT',idea:'LEARN',decode:'DECODER',worked:'WORKED EXAMPLE',lab:'LAB',figure:'FIGURE',dump:'RECALL',question:'QUIZ',cards:'FLASHCARDS',recap:'RECAP',html:'LEARN',warmup:'WARM-UP',flow:'FLOW',compare:'COMPARE',solve:'YOUR TURN',code:'CODE',proof:'PROOF',graph:'GRAPH',spot:'FIND THE MISTAKE'})[s.t]||'STEP';
-  const where2=s.t==='question'?null:(s.source||((s.t==='mission'||s.t==='recap'||s.t==='warmup'||s.t==='cards')?null:q.source));
-  const head='<div class="chips"><span class="chip r">'+chip+'</span><span class="chip">WORLD '+esc(q.world)+'  '+esc(q.title)+'</span>'+(where2?'<span class="chip src" title="Where this comes from">'+srcText(where2)+'</span>':'')+'</div>';
-  const R={mission:sMission,predict:sPredict,idea:sIdea,decode:sDecode,worked:sWorked,lab:sLab,figure:sIdea,dump:sDump,question:sQuestion,cards:sCards,recap:sRecap,html:sHtml,warmup:sWarmup,flow:sFlow,compare:sCompare,solve:sSolve,code:sIdea,proof:sProof,graph:sGraph,spot:sSpot}[s.t];
-  if(!R){root.innerHTML='<div class="panel">Unknown step type: '+esc(s.t)+'</div>';return}
-  root.innerHTML='<div class="panel">'+head+'<div id="body"></div></div>';
-  const body=$(root,'#body');R(body,q,s);
-  reveals=collect(body);shown=0;
-  /* coming BACK shows the whole page; coming forward or resuming restores what was already revealed (no re-pressing NEXT) */
-  const seen=Math.min(reveals.length,V.back?reveals.length:(S.rv[q.id+':'+V.i]||0));
-  for(let k=0;k<seen;k++)turnOn(reveals[k],true);shown=seen;spot(!V.back&&seen?reveals[seen-1].dataset.f:'');if(V.back)S.rv[q.id+':'+V.i]=reveals.length;
-  navDraw(q);
-  if(/[?&]reveal/.test(location.search)){revealAll();navDraw(q);if(s.t==='question'&&body._pick)body._pick(body._correct)}  /* ?reveal: show everything (screenshots, printing) */
+  const q=QUESTS[V.q],s=q.steps[V.i],R=REN[s.t];gated=false;CTL=null;reveals=[];shown=0;
+  if(!R){root.innerHTML='<p>Unknown step type: '+esc(s.t)+'</p>';return}
+  root.className='v-quest t-'+s.t+(s.sim?' has-sim':'');root.innerHTML='<div id="body"></div>';
+  const body=$(root,'#body'),key=q.id+':'+V.i;R(body,q,s);dress(body);mountSim(body,s);
+  if(!FORCE){(S.vis=S.vis||{})[key]=1;save()}
+  if(CTL){const id=q.id+'-s'+V.i,done=!SOLVE[id]||S.solves[id],at=V.at==='start'?0:V.back?(done?CTL.n-1:0):Math.min(CTL.n-1,(S.rv[key]||1)-1);CTL.go(at,true)}
+  else{reveals=collect(body);
+    const seen=Math.min(reveals.length,V.back?reveals.length:V.at==='start'?0:(S.rv[key]||0));
+    for(let k=0;k<seen;k++)turnOn(reveals[k],true);shown=seen;if(seen)simEnd(reveals.slice(0,seen));else if(V.back&&SIM&&SIM.end)SIM.end(SIM.n-1);if(V.back)S.rv[key]=reveals.length;
+    /* the first step of a worked solution is part of the question: show it at once */
+    if(!shown&&reveals.length&&reveals[0].matches('.steps>li')){simGo(reveals[0]);turnOn(reveals[shown++],true)}spot(!V.back&&seen?reveals[seen-1].dataset.f:'')}
+  fit();navDraw();if(V.back&&reveals.length){const r=reveals[reveals.length-1];requestAnimationFrame(()=>see(r,true))}
+  if(/[?&]reveal/.test(location.search)){revealAll();navDraw();if(s.t==='question'&&body._pick)body._pick(body._correct)}  /* ?reveal: show everything (screenshots, printing) */
 }
-function navDraw(q){
-  const q2=QUESTS[V.q],last=V.i===q2.steps.length-1;
-  const rem=reveals.length-shown;
-  const label=gated?'ANSWER FIRST':(rem>0?'REVEAL':(last?'MAP':'NEXT'));
-  navEl.innerHTML='<button class="btn ghost sm2" data-n="back"'+(V.i===0?' disabled':'')+'>BACK</button>'+
-   '<div class="dots">'+q2.steps.map((_,i)=>'<i class="'+(i<V.i?'done':i===V.i?'cur':'')+'"></i>').join('')+'</div><span class="pos">'+(V.i+1)+'/'+q2.steps.length+'</span>'+
-   '<button class="btn" data-n="next"'+(gated?' disabled':'')+'>'+label+' &#9654;</button><span class="hint">SPACE = '+(rem>0?'reveal':'next')+'</span>';
+function navDraw(){
+  const q=QUESTS[V.q],s=q.steps[V.i],last=V.i===q.steps.length-1,rem=CTL?CTL.n-1-CTL.i:reveals.length-shown,src=s.t==='question'?qSrc(BANK[s.id]):s.source||(['mission','recap','warmup','cards','net','unseen'].includes(s.t)?null:q.source);
+  const label=gated?'Answer first':rem>0?(CTL?CTL.label||'Next cell':'Next step'):last?'Map':'Next';
+  const first=V.i===0,start=first&&!canUndo();
+  navEl.innerHTML='<span class="src">'+(src?srcText(src):'')+'</span><button class="btn ghost pg" data-n="pp"'+(first?' disabled':'')+' aria-label="Previous page, at its last step" title="Previous page (Page Up)">'+I_.back2+'<span>Prev page</span></button><button class="btn ghost" data-n="back"'+(start?' disabled':'')+' title="One step back (left arrow)">'+I_.back+'Back</button><button class="btn" data-n="next"'+(gated?' disabled':'')+' title="One step forward (Space or right arrow)">'+label+I_.next+'</button><button class="btn ghost pg" data-n="np" aria-label="'+(last?'Map':'Next page')+'" title="'+(last?'Map':'Next page')+' (Page Down)"><span>'+(last?'Map':'Next page')+'</span>'+I_.next2+'</button><span class="hint">'+(gated?'':'or press Space')+'</span>';Rim.ask();
 }
-navEl.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;b.dataset.n==='next'?next():prev()});
+navEl.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;({next,back:prev,pp:pagePrev,np:pageNext})[b.dataset.n]();if(e.detail>0&&document.activeElement===b)b.blur()});
 function next(){
-  if(V.v!=='quest'||gated)return;
-  if(shown<reveals.length){turnOn(reveals[shown++]);S.rv[QUESTS[V.q].id+':'+V.i]=Math.max(shown,S.rv[QUESTS[V.q].id+':'+V.i]||0);save();navDraw();SND.click();const r=reveals[shown-1];const tg=r.ownerSVGElement||r;try{tg.scrollIntoView({block:'nearest',behavior:S.calm?'auto':'smooth'})}catch(e){}return}
-  const q=QUESTS[V.q];if(V.i<q.steps.length-1)go({v:'quest',q:V.q,i:V.i+1});else go({v:'map'});
+  if(V.v!=='quest'||gated)return;const key=QUESTS[V.q].id+':'+V.i;
+  if(CTL&&CTL.i<CTL.n-1){CTL.go(CTL.i+1);S.rv[key]=Math.max(CTL.i+1,S.rv[key]||0);save();navDraw();SND.click();return}
+  if(!CTL&&shown<reveals.length){const r=reveals[shown++];turnOn(r);S.rv[key]=Math.max(shown,S.rv[key]||0);save();if(r.dataset.gate&&!S.solves[r.dataset.gate])gated=true;navDraw();SND.click();Ribbon.wake();see(r);return}
+  const q=QUESTS[V.q];Ribbon.pulse(1);if(V.i<q.steps.length-1)go({v:'quest',q:V.q,i:V.i+1,at:'start'});else{endQuest(q);go({v:'map'})}
 }
-function prev(){if(V.v!=='quest')return;const q=QUESTS[V.q];if(V.i>0)go({v:'quest',q:V.q,i:V.i-1,back:true})}
-/* gate(on): hold NEXT until the step is done, but only the first time; a step already completed never blocks again */
-function gate(on){gated=on;if(V.v==='quest')navDraw()}
+/* pages: straight to the last step of the page before, straight to the next page (its start when it is new, its last step when it was seen) */
+function pagePrev(){if(V.v==='quest'&&V.i>0){SND.click();go({v:'quest',q:V.q,i:V.i-1,at:'end'})}}
+function pageNext(){if(V.v!=='quest')return;const q=QUESTS[V.q],i=V.i+1,k=q.id+':'+i;SND.click();if(i>=q.steps.length){endQuest(q);go({v:'map'});return}go({v:'quest',q:V.q,i,at:(S.vis||{})[k]||S.rv[k]?'end':'start'})}
+/* steps: how many pieces are on the page from the start, and is there a step to take back? */
+const base=()=>reveals.length&&reveals[0].matches('.steps>li')?1:0,solved=()=>V.v==='quest'&&QUESTS[V.q].steps[V.i].t==='solve'&&!!$(root,'.steps');
+const canUndo=()=>CTL?!CTL.free&&(CTL.canBack?CTL.canBack():CTL.i>0):shown>base()||solved();
+function undo(){
+  if(CTL){CTL.back?CTL.back():CTL.go(CTL.i-1);return}
+  if(shown<=base()){go({v:'quest',q:V.q,i:V.i,at:'start'});return}   /* from the first line of a solution back to its question */
+  const r=reveals[--shown];if(r.dataset.gate)gated=false;[r,...(r._with||[])].forEach(x=>x.classList.remove('on','nr','cur','fold','open'));
+  $$(root,'.steps>li,.lines>li').forEach(x=>x.classList.remove('cur','fold','open'));for(let k=0;k<shown;k++)turnOn(reveals[k],true);
+  const l=reveals[shown-1];spot(l?l.dataset.f:'');for(let k=shown-1;k>=0;k--)if(reveals[k].dataset.at!=null){if(+reveals[k].dataset.at<0)simEnd(reveals.slice(0,shown));else simGo(reveals[k]);break}
+  if(!reveals.slice(0,shown).some(x=>x.dataset.at!=null)&&SIM&&SIM.i)SIM.go(0);fitMath();Ribbon.wake();if(l)see(l)}
+function endQuest(q){if(!S.done[q.id]){S.done[q.id]=true;save();SND.lvl()}}
+/* bring a new piece into view, but never move the page when it is already visible */
+function see(r,still){const tg=r.ownerSVGElement||r;requestAnimationFrame(()=>{const a=tg.getBoundingClientRect(),top=pinH()+8,bot=innerHeight-navEl.offsetHeight-8;if(a.top>=top&&a.bottom<=bot)return;const by=a.height>bot-top||a.top<top?a.top-top:a.bottom-bot;window.scrollBy({top:by,behavior:S.calm||still?'auto':'smooth'})})}
+const pinH=()=>{const p=$(root,'.strip.pin'),h=hud.offsetHeight;return p?h+p.offsetHeight+8:h};
+function prev(){if(V.v!=='quest')return;if(canUndo()){SND.click();undo();navDraw();return}pagePrev()}
+/* gate(on): hold Next until the step is done, but only the first time; a step already completed never blocks again */
+function gate(on){gated=on;if(V.v==='quest'&&navEl.innerHTML)navDraw()}
 /* figures (visual-learn/scripts/figure.py): light up the parts the newest line names, keep the rest visible but quiet */
 function spot(ids){$$(root,'.vf').forEach(v=>{v.classList.toggle('sp',!!ids);
   $$(v,'[data-p],[data-l]').forEach(e=>{const on=(ids||'').split(' ').includes(e.dataset.p||e.dataset.l);e.classList.toggle('on',on);if(on)e.classList.add('ok')})})}
 document.addEventListener('click',e=>{const l=e.target.closest('.vf.rc [data-l]');if(l)$$(l.closest('.vf'),'[data-l="'+l.dataset.l+'"]').forEach(x=>x.classList.add('ok'))});
-function turnOn(el,quiet){if(!quiet)spot(el.dataset.f);el.classList.add('on');if(quiet)el.classList.add('nr');(el._with||[]).forEach(x=>{x.classList.add('on');if(quiet)x.classList.add('nr')})}
-function revealAll(){reveals.forEach(x=>turnOn(x));shown=reveals.length}
-/* every .rv block is one reveal; inside an illustration, elements marked data-s="1","2",... build up one stage per press */
-function collect(root){const out=[];$$(root,'.rv').forEach(r=>{out.push(r);const L=$$(r,'svg [data-s],.gcap[data-s]');if(!L.length)return;const by={};L.forEach(l=>{(by[l.getAttribute('data-s')]=by[l.getAttribute('data-s')]||[]).push(l)});Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(k=>{const g=by[k];g[0]._with=g.slice(1);out.push(g[0])})});return out}
+/* a new line of working folds the ones before it to one line each; the answer folds them all */
+function turnOn(el,quiet){if(!quiet){spot(el.dataset.f);simGo(el)}el.classList.add('on');if(quiet)el.classList.add('nr');(el._with||[]).forEach(x=>{x.classList.add('on');if(quiet)x.classList.add('nr')});
+  if(el.matches('.steps>li')){$$(el.parentElement,':scope>li').forEach(x=>{if(x!==el){x.classList.remove('cur','open');x.classList.add('fold')}});el.classList.remove('fold');el.classList.add('cur')}
+  else if(el.matches('.lines>li'))$$(el.parentElement,':scope>li').forEach(x=>x.classList.toggle('cur',x===el));
+  else if(el.matches('.final')){const b=el.closest('#body'),li=b&&$$(b,'.steps>li');if(li&&li.length>1)li.forEach(x=>{x.classList.remove('cur','open');x.classList.add('fold')})}
+  if(!quiet){fitMath(el);if(innerWidth>=1000&&el.matches('.steps>li')){const z=el.closest('.split');if(z&&+z.style.zoom>1&&z.getBoundingClientRect().bottom>innerHeight-(navEl.offsetHeight||60))fit()}Rim.ask()}}
+function revealAll(){reveals.forEach(x=>turnOn(x,true));shown=reveals.length;$$(root,'.steps>li').forEach(x=>x.classList.remove('fold'));fitMath()}
+root.addEventListener('click',e=>{const f=e.target.closest('.fl');if(f){const l=f.parentElement;if(l.classList.contains('fold')){const o=l.classList.toggle('open');f.setAttribute('aria-expanded',o);if(o){fitMath(l);simGo(l)}}}
+  const c=e.target.closest('[data-whole]');if(c){const p=c.closest('.strip');p.classList.toggle('whole');c.textContent=p.classList.contains('whole')?'Less':'Whole question'}});
+/* every .rv block is one reveal; inside an illustration, elements marked data-s="1","2",... build up one stage per press. A plain figure (.fx) is there from the start */
+function collect(root){const out=[];$$(root,'.rv,.fx').forEach(r=>{if(r.classList.contains('rv'))out.push(r);const L=$$(r,'svg [data-s],.gcap[data-s]').filter(x=>x.parentElement.closest('.rv,.fx')===r);if(!L.length)return;const by={};L.forEach(l=>{(by[l.getAttribute('data-s')]=by[l.getAttribute('data-s')]||[]).push(l)});Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(k=>{const g=by[k];g[0]._with=g.slice(1);out.push(g[0])})});return out}
 
-/* focus: one part id (or several, space separated) per line; the figure spotlights it while that line is the newest */
-const li=(arr,focus)=>(arr||[]).length?'<ul class="lines">'+arr.map((l,i)=>'<li class="rv"'+(focus&&focus[i]?' data-f="'+esc(focus[i])+'"':'')+'>'+fmt(l)+'</li>').join('')+'</ul>':'';
-const co=(cls,label,txt)=>txt?'<div class="co '+cls+' rv"><small>'+label+'</small>'+fmt(txt)+'</div>':'';
-const note=(cls,label,html)=>html?'<div class="co '+cls+'"><small>'+label+'</small>'+html+'</div>':'';
-const tail=s=>co('ana','THINK OF IT AS',s.analogy)+co('eg','EXAMPLE',s.example)+co('ana','INTUITION',s.intuition)+co('sc','SHORTCUT',s.shortcut)+co('eg','SANITY CHECK',s.check)+co('keep','KEEP THIS',s.note||s.keep)+co('trap','TRAP',s.trap);
-const head=s=>(s.title?'<h2>'+fmt(s.title)+'</h2>':'')+(s.intro?'<p>'+fmt(s.intro)+'</p>':'');
-/* laptop: text left, figure (or callouts) right; phone: the same pieces in reading order */
-const cols=(a,f,b)=>'<div class="cols'+(f?' fg':a&&b?'':' one')+'"><div class="ca">'+a+'</div><div class="cf">'+f+'</div><div class="cb">'+b+'</div></div>';
-/* the working uses the full width with the reason beside it; a figure, if there is one, sits on the right */
-const work=(main,s)=>{const f=figs(s);return f?cols(main,f,tail(s)):'<div class="cols one">'+main+'<div class="tail">'+tail(s)+'</div></div>'};
-const figs=s=>(s.fig?'<div class="vizbox">'+s.fig+'</div>':'')+[s.viz,s.svg].filter(v=>typeof v==='string').map(v=>'<div class="vizbox rv">'+v+'</div>').join('')+figHtml(s);
-/* one picture (src + caption + credit) or several (images:[{src,caption,credit}]), each revealed in turn; tap a picture to enlarge it */
+/* ---------- layout: the content decides. Tables and formulas get their natural width, a figure is never larger than useful, prose stays 55 to 75 characters ---------- */
+/* a: text or working, f: figure, n: callouts. Without a figure the callouts stand beside the text */
+const split=(a,f,n)=>'<div class="split"><div class="sa">'+a+'</div><div class="sb">'+(f||'')+'</div><div class="sn">'+(n||'')+'</div></div>';
+const NUM=/^[\s\d.,×x+\-−–%()/=~≈$MKBGmilon?]*$/;
+function dress(b){
+  $$(b,'table').forEach(t=>{if(t.closest('.net'))return;let w=t.parentElement;if(!w.classList.contains('tw')){if(w.children.length===1&&w.tagName==='DIV'&&/overflow/.test(w.getAttribute('style')||'')){w.removeAttribute('style');w.className='tw'}else{const d=document.createElement('div');d.className='tw';t.replaceWith(d);d.append(t);w=d}}
+    const rows=[...t.rows],nc=Math.max(...rows.map(r=>r.cells.length)),plain=rows.every(r=>[...r.cells].every(c=>c.colSpan===1));
+    for(let c=0;c<nc&&plain;c++){const cs=rows.filter(r=>r.cells[c]&&r.cells[c].tagName==='TD').map(r=>r.cells[c]),val=cs.map(x=>x.textContent.trim()).filter(Boolean);if(val.length&&val.filter(v=>/\d|^[?−-]$/.test(v)&&NUM.test(v.replace(/[a-z]{1,3}\b/gi,''))).length>=val.length*.6&&c>0)rows.forEach(r=>r.cells[c]&&r.cells[c].classList.add('n'))}
+    rows.forEach(r=>[...r.cells].forEach(c=>{if(c.textContent.length>30&&!c.classList.contains('n')&&!c.querySelector('.katex')){const d=document.createElement('div');d.className='tx';d.append(...c.childNodes);c.append(d)}}))});
+  $$(b,'.vizbox>svg').forEach(s=>{const v=s.viewBox&&s.viewBox.baseVal;if(v&&v.width&&!s.matches('.plot')){s.style.maxWidth='';s.style.width='100%';s.style.height='auto'}});
+}
+const mathW=k=>{const b=$$(k,'.base');if(!b.length)return 0;const r=b.map(x=>x.getBoundingClientRect());return Math.max(...r.map(x=>x.right))-Math.min(...r.map(x=>x.left))};
+function fit(){
+  if(V.v!=='quest')return;const wide=innerWidth>=1000,navH=navEl.offsetHeight||60,st=$(root,'.strip.pin');
+  document.documentElement.style.setProperty('--nav',navH+'px');
+  if(st&&!st.classList.contains('whole')){st.classList.remove('clamp');const p=$(st,'.prob'),max=wide?Math.max(104,innerHeight*.17):innerHeight*.13;if(p&&p.offsetHeight>max+24){st.classList.add('clamp');p.style.setProperty('--mh',Math.round(max)+'px')}}
+  document.documentElement.style.setProperty('--pin',(st?st.offsetHeight+10:0)+'px');
+  const H=innerHeight-hud.offsetHeight-navH-(st?st.offsetHeight+22:0)-($(root,'#body>.ttl')?$(root,'#body>.ttl').offsetHeight+14:0)-30;
+  document.documentElement.style.setProperty('--free',Math.max(260,Math.round(H))+'px');
+  document.body.classList.add('ms');
+  $$(root,'.split,.dec').forEach(sp=>{sp.style.zoom='';sp.style.marginTop='';sp.style.maxWidth=''});
+  const lay=tight=>$$(root,'.split').forEach(sp=>{const [a,b,n]=sp.children;sp.className='split';sp.style.gridTemplateColumns='';const sim=$(b,'.simbox'),hasN=!!n.textContent.trim(),hasB=!!b.childElementCount,hasA=!!a.textContent.trim();
+    if(sim)sp.classList.add('simmy');if(!wide)return;const W=sp.clientWidth,gap=44;
+    /* what the text side needs */
+    let need=0;$$(a,'.tw').forEach(t=>{const x=$(t,'table');const w=x.style.width;x.style.width='max-content';need=Math.max(need,x.offsetWidth+(t.closest('.steps')?64:2));x.style.width=w});$$(a,'.katex-display').forEach(k=>{const z=k.querySelector('.katex');need=Math.max(need,mathW(k)/(+z.style.zoom||1)+(k.closest('.steps')?72:k.closest('.fbox')?60:8))});
+    /* next to an animation the text gets a third, more when a table or a formula needs it, never over half */
+    if(sim){sp.style.setProperty('grid-template-columns',Math.round(Math.min(W*.52,Math.max(340,W*.33,need+8)))+'px minmax(0,1fr)','important');return}
+    const why=!!$(a,'.steps .wy'),prose=why&&!hasB?1060:[660,560,480][tight];
+    /* a table on the picture side keeps its natural width too */
+    let bt=0;if(hasB)$$(b,'.tw>table').forEach(x=>{const w=x.style.width;x.style.width='max-content';bt=Math.max(bt,x.offsetWidth+4);x.style.width=w});
+    /* what the figure can use: at least legible, at most 1.62 px per drawing unit, never taller than the free height */
+    let fw=0;if(hasB){$$(b,'.vizbox>svg,.vf svg,img').forEach(s=>{const v=s.viewBox&&s.viewBox.baseVal,w0=v&&v.width||s.naturalWidth||600,h0=v&&v.height||s.naturalHeight||400,plot=s.matches('.plot'),k=s.tagName==='IMG'?1:w0>560?1.05:1.62;fw=Math.max(fw,Math.min(w0*k,plot?760:Math.max(w0*1.02,(H-24)*w0/h0),W*.6))});if(!fw)fw=Math.min(560,W*.45);if(tight&&(hasA||hasN))fw=Math.min(fw,W*(tight>1?.34:.4));if(bt)fw=Math.min(W,Math.max(bt,$(b,'svg')?fw:0))}
+    if(!hasA&&hasB){sp.classList.add(hasN?'fn':'solo');sp.style.gridTemplateColumns=hasN?Math.round(fw)+'px minmax(0,520px)':'minmax(0,'+Math.round(fw)+'px)';return}
+    const aw=Math.min(W,Math.max(prose,need));
+    if(hasB){const room=W-aw-gap;
+      if(bt?room>=bt&&$(a,'.steps'):room>=Math.min(fw,300)&&room>=280){fw=Math.min(fw,room);sp.style.gridTemplateColumns='minmax(0,'+Math.round(Math.min(aw,W-fw-gap))+'px) '+Math.round(fw)+'px';sp.classList.add('ab');const fh=b.offsetHeight*(fw/Math.max(1,b.offsetWidth));if(hasN&&fh<H*.55&&!$(a,'.steps'))sp.classList.add('nb')}
+      else{sp.classList.add('stack');const bw=Math.round(Math.min(W,Math.max(bt,aw))),br=hasN&&W-bt-gap>=300;if(bt&&hasN&&!br)sp.classList.add('low');sp.style.gridTemplateColumns=bt?(br?Math.round(bt)+'px minmax(0,1fr)':'minmax(0,'+bw+'px)'):hasN?'minmax(0,'+Math.round(fw)+'px) minmax(0,1fr)':'minmax(0,1fr)'}}
+    else if(hasN&&W-aw-gap>=340&&!why){sp.classList.add('an');sp.style.gridTemplateColumns='minmax(0,'+Math.round(aw)+'px) minmax(0,'+Math.min(560,Math.round(W-aw-gap))+'px)'}
+    else{sp.classList.add('one');sp.style.gridTemplateColumns='minmax(0,'+Math.round(aw)+'px)'}});
+  lay(0);
+  /* spare room goes to size first (up to CAP), then a little to the space above. Short text in a wide window gets narrower columns, so it can grow. */
+  if(wide){const CAP=1.5,all=$$(root,'.split:not(.simmy),.dec');if(all.length===1&&!$(root,'.lab')){const sp=all[0];
+    const size=()=>{const kids=[...sp.children].filter(x=>x.offsetWidth),all=$$(sp,'.steps:not(.spots) .wd'),wds=all.map(x=>x.offsetHeight),mid=[...wds].sort((x,y)=>x-y)[wds.length>>1]||0,now=all.findIndex(x=>x.closest('li.cur')),big=wds.filter((v,i)=>i===now||v<=mid*1.7+20),lis=all.map(x=>x.closest('li')),
+      /* working is sized for the current step and the four lines before it; older lines scroll away under the question */
+      old=lis.slice(0,Math.max(0,lis.length-5)).reduce((x,l,i)=>x+l.offsetHeight-wds[i],0),sn=lis.length?$(sp,'.sn').offsetHeight:0,sb=$(sp,'.sb'),h=Math.max(1,sb?sb.offsetHeight:0,sp.offsetHeight-(wds.length?wds.reduce((x,y)=>x+y,0)-Math.max(...big)+old+(sp.matches('.nb')?0:sn):0));
+      const L=Math.min(...kids.map(x=>x.offsetLeft)),R=Math.max(...kids.map(x=>x.offsetLeft+x.offsetWidth)),w=sp.matches('.dec')?sp.clientWidth*.7:Math.max(1,R-L);return{h,z:Math.max(1,Math.min(CAP,H/h,sp.clientWidth/w))}};
+    let m=size();if(sp.matches('.split'))for(let t=1,best=0;t<3;t++){if(m.z>=CAP-.04||H/m.h<m.z*1.12)break;lay(t);const q=size();if(q.z>m.z+.03){m=q;best=t}else{lay(best);break}}
+    const {h,z}=m;if(sp.matches('.dec'))sp.style.maxWidth=Math.round(sp.clientWidth/z)+'px';sp.style.zoom=z.toFixed(3);sp.style.setProperty('--z',z.toFixed(3));
+    const spare=H-h*z;if(spare>60)sp.style.marginTop=Math.round(Math.min(190,spare*.4)/z)+'px'}}
+  /* single-column screens: size and place are set once, with room kept for the answer, so an answer never moves the question */
+  if(wide)$$(root,'.mid,.ask,.lab').forEach(m=>{if(m.dataset.top)return;m.style.paddingTop='0px';m.dataset.top=1;if(m.matches('.lab')&&$(m,'svg,canvas'))return void(m.style.paddingTop='');
+    const h=m.offsetHeight,z=Math.max(1,Math.min(m.matches('.lab')?1.3:1.35,(H-40)/(h+(m.matches('.quiz')?150:0)),root.clientWidth*.94/m.offsetWidth));m.style.zoom=z.toFixed(3);m.style.setProperty('--z',z.toFixed(3));m.style.paddingTop=Math.round(Math.max(20,Math.min(190,(H-h*z)*.36))/z)+'px'});
+  /* the exam table takes the spare height as taller rows */
+  if(wide)$$(root,'.netbox').forEach(m=>{if(m.dataset.top)return;m.dataset.top=1;const n=$$(m,'tr').length,t=$(m,'.netw'),use=t.offsetHeight+14+(m.matches('.whole')?150:286);m.style.setProperty('--rp',Math.max(0,Math.min(7,(H-use)/n/2)).toFixed(1)+'px')});
+  document.body.classList.remove('ms');fitMath();Rim.ask();
+}
+/* the first page can be measured before the fonts are in: measure again */
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{if(V.v==='quest')dispatchEvent(new Event('resize'))});
+let fitT=0;addEventListener('resize',()=>{cancelAnimationFrame(fitT);fitT=requestAnimationFrame(()=>{if(V.v==='quest'){$$(root,'[data-top]').forEach(m=>{delete m.dataset.top;m.style.zoom='';m.style.setProperty('--rp','0px')});fit();if(SIM&&SIM.resize)SIM.resize()}})});
+
+/* ---------- pieces ---------- */
+/* focus: one part id (or several, space separated) per line; the figure spotlights it while that line is the newest. at: the simulation step for each line */
+const li=(arr,focus,at)=>(arr||[]).length?'<ul class="lines">'+arr.map((l,i)=>'<li class="rv"'+(focus&&focus[i]?' data-f="'+esc(focus[i])+'"':'')+(at&&at[i]!=null?' data-at="'+at[i]+'"':'')+'>'+fmt(l)+'</li>').join('')+'</ul>':'';
+const co=(cls,label,txt)=>txt?'<div class="co '+cls+' rv"><b>'+label+'</b> '+fmt(txt)+'</div>':'';
+const note=(cls,label,html)=>html?'<div class="co '+cls+'"><b>'+label+'</b> '+html+'</div>':'';
+const tail=s=>co('struct','In any story',s.structure)+co('ana','Think of it as',s.analogy)+co('eg','Example',s.example)+co('ana','Intuition',s.intuition)+co('sc','Shortcut',s.shortcut)+co('eg','Check',s.check)+co('keep','Keep this',s.note||s.keep)+co('trap','Trap',s.trap);
+const head=s=>(s.title?'<h2 class="ttl">'+fmt(s.title)+'</h2>':'')+(s.intro?'<p class="intro">'+fmt(s.intro)+'</p>':'');
+/* the question in a slim strip that stays under the header; a leading "Formulas used" step becomes a closed drawer on it */
+const strip=(title,prob,extra)=>'<div class="strip pin g rim">'+(title?'<h2>'+fmt(title)+'</h2>':'')+(prob?'<div class="prob'+(String(prob).replace(/<[^>]+>/g,'').length>330?' long':'')+'">'+fmt(prob)+'</div>':'')+'<div class="sx"><button class="tlink" data-whole>Whole question</button>'+(extra||'')+'</div></div>';
+const isF=x=>x&&/^\s*(the )?formulas?( used)?\s*:?\s*$/i.test(x.label||'');
+const drawer=s=>{const x=(s.steps||[])[0];return isF(x)?'<details class="dr"><summary>Formulas'+I_.more+'</summary><div class="drb">'+wlines(x.work)+(x.why?'<p class="mut">'+fmt(x.why)+'</p>':'')+'</div></details>':''};
+const lineSteps=s=>isF((s.steps||[])[0])?s.steps.slice(1):s.steps||[];
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('.dr'))fit()},true);
+const figs=s=>(s.sim?'<div class="simbox rim" data-noswipe></div>':'')+(s.fig?'<div class="vizbox fx">'+s.fig+'</div>':'')+[s.viz,s.svg].filter(v=>typeof v==='string').map(v=>'<div class="vizbox fx">'+v+'</div>').join('')+figHtml(s);
+/* one picture (src + caption + credit) or several (images:[{src,caption,credit}]); tap a picture to enlarge it */
 function figHtml(s){
   const list=(s.images&&s.images.length)?s.images:(s.src?[s]:[]);
-  return list.map(f=>'<figure class="rv"><img src="'+f.src+'" alt="'+esc(f.alt||f.caption||s.title||'figure')+'" data-zoom loading="lazy">'+((f.caption||f.credit)?'<figcaption>'+fmt(f.caption||'')+(f.credit?' <span class="mut credit">('+esc(f.credit)+')</span>':'')+'</figcaption>':'')+'<span class="zhint">tap picture to enlarge</span></figure>').join('');
+  return list.map((f,i)=>'<figure'+(i?' class="rv"':'')+'><img src="'+f.src+'" alt="'+esc(f.alt||f.caption||s.title||'figure')+'" data-zoom>'+((f.caption||f.credit)?'<figcaption>'+fmt(f.caption||'')+(f.credit?' <span class="mut">('+esc(f.credit)+')</span>':'')+'</figcaption>':'')+'</figure>').join('');
 }
 const codeHtml=s=>s.code?'<pre class="codeblock rv" tabindex="0" data-noswipe><code>'+esc(s.code)+'</code></pre>':'';
 document.addEventListener('click',e=>{
   if(V.v!=='quest'||topOverlay())return;
   const im=e.target.closest('img[data-zoom]'),sv=!im&&e.target.closest('.vizbox svg:not(.plot,.vf svg)');
-  if(im){const o=overlay('<div class="zoombox"><img src="'+im.currentSrc+'" alt="" data-x><p class="mut sm">Pinch to zoom, drag to look around. Tap the picture, outside it, or press Esc to close.</p><button class="btn sm2" data-x>CLOSE</button></div>');o.classList.add('zoomov')}
-  else if(sv&&!sv.closest('.lab')){const o=overlay('<div class="zoombox zsvg" data-x>'+sv.outerHTML+'<p class="mut sm">Pinch to zoom. Tap anywhere or press Esc to close.</p><button class="btn sm2" data-x>CLOSE</button></div>');o.classList.add('zoomov')}
+  if(im||sv&&!sv.closest('.lab')){const o=overlay('<div class="zoombox" data-x>'+(im?'<img src="'+im.currentSrc+'" alt="">':sv.outerHTML)+'</div>');o.classList.add('zoomov')}
 });
 function sMission(b,q){
-  const i=q.n-1,prev=QUESTS[i-1],taught=q.steps.flatMap(st=>st.teaches||[]),needed=conceptNeeds(q);
-  b.innerHTML=track(i)+'<h1>'+esc(q.title)+'</h1><p class="mut" style="margin:8px 0 14px">'+q.minutes+' min  |  '+q.steps.length+' steps  |  '+q.quiz.length+' quiz questions  |  go at your own pace</p>'+cols(
-   note('src','WHERE THIS COMES FROM',q.source&&srcText(q.source,true))+note('ana','THE QUESTION THIS QUEST ANSWERS',q.question&&fmt(q.question))+
-   note('say','LAST TIME',prev&&fmt(q.previously||('You finished <b>'+esc(prev.title)+'</b>. This quest builds directly on it.')))+
-   note('eg','YOU WILL USE (FROM EARLIER)',needed.length&&chips(needed))+note('keep','NEW IN THIS QUEST',taught.length&&chips(taught)),'',
-   '<h3>BY THE END YOU CAN...</h3><ul class="lines">'+(q.outcomes||[]).map(o=>'<li>'+fmt(o)+'</li>').join('')+'</ul>'+
-   note('say','TOO MUCH?','Do just the next 3 screens (2 minutes). Starting is the hard part; momentum is free after that.'));
+  const prev=QUESTS[q.n-2],taught=q.steps.flatMap(st=>st.teaches||[]),needed=conceptNeeds(q),nSolve=q.steps.filter(x=>['solve','net','unseen'].includes(x.t)).length;
+  b.innerHTML='<div class="mis"><h1>'+esc(q.title)+'</h1>'+(q.question?'<p class="lead">'+fmt(q.question)+'</p>':'')+'<ul class="lines">'+(q.outcomes||[]).map(o=>'<li>'+fmt(o)+'</li>').join('')+'</ul>'+
+   note('say','Before this',prev&&q.previously&&fmt(q.previously))+note('eg','You will reuse',needed.length&&chips(needed))+note('keep','New here',taught.length&&chips(taught))+
+   '<p class="mut">'+[q.steps.length+' screens',nSolve?nSolve+' to solve yourself':'',q.quiz.length?q.quiz.length+' questions':'','about '+q.minutes+' minutes'].filter(Boolean).join(', ')+'.</p></div>';
 }
 function sWarmup(b,q){
   const qi=q.n-1,need=new Set(conceptNeeds(q)),pool=[];
   QUESTS.slice(0,qi).forEach(p=>p.quiz.forEach(x=>pool.push(x)));
   const wp=[];pool.forEach(x=>{const a=S.ans[x.id];let k=a?(a.last===false?4:1):2;if((x.concepts||[]).some(c=>need.has(c)))k+=3;for(let j=0;j<k;j++)wp.push(x.id)});
   const pick=[];shuffle(wp).forEach(id=>{if(pick.length<3&&!pick.includes(id))pick.push(id)});
-  if(V.back&&S.wu[q.id]){b.innerHTML='<h2>Warm-up</h2><div class="co keep"><small>WARM-UP DONE</small>You already did this one. Press NEXT.</div>';gate(false);return}
+  if(V.back&&S.wu[q.id]){b.innerHTML='<div class="mid"><h2>Warm-up</h2><p>You already did this one.</p></div>';gate(false);return}
   gate(!S.wu[q.id]);
-  b.innerHTML='<h2>Warm-up: pull it from memory</h2><p class="mut">Three quick questions from earlier quests, picked because this quest leans on them. Remembering before you learn keeps old ideas alive. Wrong answers are fine here.</p><div id="wu"></div>';
+  b.innerHTML='<div class="mid"><h2 class="ttl">Warm-up</h2><p class="mut">Three questions from earlier quests that this one builds on.</p><div id="wu"></div></div>';
   let i=0,ok=0;
   (function draw(){
     const box=$(b,'#wu');
-    if(i>=pick.length){box.innerHTML='<div class="co keep"><small>WARM-UP DONE</small>'+ok+' of '+pick.length+' right. The new idea builds on exactly these.</div>';addXP(3+ok,'warm-up');S.wu[q.id]=1;save();gate(false);return}
-    box.innerHTML='<p class="chip" style="display:inline-block;margin-bottom:10px">'+(i+1)+' / '+pick.length+'</p><div id="wq"></div>';
+    if(i>=pick.length){box.innerHTML='<p>'+ok+' of '+pick.length+' right. The next idea builds on exactly these.</p>';S.wu[q.id]=1;save();gate(false);return}
+    box.innerHTML='<p class="mut sm">'+(i+1)+' of '+pick.length+'</p><div id="wq"></div>';
     bindQuiz($(box,'#wq'),BANK[pick[i]],good=>{if(good)ok++;i++;draw()});
   })();
 }
 function sFlow(b,q,s){
-  b.innerHTML=head(s)+'<div class="flow">'+(s.nodes||[]).map((n,i)=>'<div class="fstep rv">'+(i?'<span class="arr"></span>':'')+'<div class="node" style="--c:var(--k'+(i%6)+')"><div class="nl">'+fmt(n.label)+'</div>'+(n.sub?'<div>'+fmt(n.sub)+'</div>':'')+'</div></div>').join('')+'</div>'+cols(li(s.lines,s.focus),figs(s),tail(s));
+  b.innerHTML=head(s)+'<div class="flow">'+(s.nodes||[]).map((n,i)=>'<div class="fstep rv">'+(i?'<span class="arr">'+I_.next+'</span>':'')+'<div class="node"><b>'+fmt(n.label)+'</b>'+(n.sub?'<div>'+fmt(n.sub)+'</div>':'')+'</div></div>').join('')+'</div>'+split(li(s.lines,s.focus,s.at),figs(s),tail(s));
 }
 function sCompare(b,q,s){
-  const row=(r,c)=>'<div class="crow '+c+'"><span class="cl">'+fmt(r[0])+'</span><span>'+fmt(r[1])+'</span><span>'+fmt(r[2])+'</span></div>';
-  b.innerHTML=head(s)+'<div class="cmp">'+row([''].concat(s.headers||['A','B']),'chd')+(s.rows||[]).map(r=>row(r,'rv')).join('')+'</div><div class="tail">'+tail(s)+'</div>';
+  b.innerHTML=head(s)+split('<div class="tw"><table class="cmp"><thead><tr>'+[''].concat(s.headers||['A','B']).map(h=>'<th>'+fmt(h)+'</th>').join('')+'</tr></thead><tbody>'+(s.rows||[]).map(r=>'<tr class="rv">'+r.map((c,i)=>i?'<td>'+fmt(c)+'</td>':'<th scope="row">'+fmt(c)+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>','',tail(s));
 }
 /* self-rating after a solution is shown; course.solve_rating:"guide" asks "on my own, or with the answer guide?" */
-function rateHtml(){
-  const g=D.solve_rating==='guide';
-  return '<h3 style="margin-top:14px">'+(g?'DID YOU GET IT ON YOUR OWN, OR WITH THE ANSWER GUIDE? BE HONEST.':'HOW DID IT GO? BE HONEST.')+'</h3><div class="row"><button class="btn good sm2" data-r="got">'+(g?'ON MY OWN':'I GOT IT')+'</button><button class="btn blue sm2" data-r="hint">'+(g?'WITH THE ANSWER GUIDE':'GOT IT WITH HINTS')+'</button><button class="btn sm2" data-r="no">NOT YET</button></div>';
+function rateHtml(id){
+  const g=D.solve_rating==='guide',r=S.solves[id];
+  return '<div class="rate" role="group" aria-label="How did it go?"><span>How did it go?</span>'+[['got',g?'On my own':'I got it'],['hint',g?'With the answer guide':'With hints'],['no','Not yet']].map(x=>'<button class="btn ghost sm2'+(r&&r.r===x[0]?' sel':'')+'" data-r="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
 }
 function sSolve(b,q,s){
-  const id=q.id+'-s'+V.i,Hs=s.hints||[];let used=0;gate(!S.solves[id]);
-  b.innerHTML='<h2>'+fmt(s.title||'Your turn')+'</h2><div class="prob">'+fmt(s.problem)+'</div><p class="mut">Work it out on paper first. Hints come one at a time and using them is fine: that is how the skill sticks.</p><div id="hs"></div><div class="row"><button class="btn ghost sm2" data-k="hint">HINT ('+Hs.length+' LEFT)</button><button class="btn blue sm2" data-k="show">SHOW SOLUTION</button></div><div id="sol" style="display:none"></div>';
-  const hb=$(b,'[data-k=hint]');if(!Hs.length)hb.style.display='none';
-  hb.onclick=()=>{if(used<Hs.length){$(b,'#hs').insertAdjacentHTML('beforeend','<div class="co say"><small>HINT '+(used+1)+'</small>'+fmt(Hs[used])+'</div>');used++;hb.textContent='HINT ('+(Hs.length-used)+' LEFT)';if(used>=Hs.length)hb.disabled=true}};
-  $(b,'[data-k=show]').onclick=e=>{
-    e.target.disabled=true;hb.disabled=true;const sol=$(b,'#sol');sol.style.display='block';
-    sol.innerHTML='<div class="cols one"><ol class="steps">'+(s.steps||[]).map(x=>wstep(x,false)).join('')+'</ol></div><div class="final">'+fmt(s.answer)+'</div>'+rateHtml();
-    $$(sol,'[data-r]').forEach(bt=>bt.onclick=()=>{const r=bt.dataset.r;S.solves[id]={r,h:used};save();addXP(r==='got'?(used?5:8):r==='hint'?4:1,r==='no'?'honest rating':'solved');if(r==='no')toast('Saved. Redo it from the map when ready.');gate(false);$$(sol,'[data-r]').forEach(x=>x.disabled=true)});
+  const id=q.id+'-s'+V.i,Hs=s.hints||[];let used=0;const seen=!!S.solves[id]&&V.back;gate(!S.solves[id]);
+  b.innerHTML='<div class="ask"><h2 class="ttl">'+fmt(s.title||'Your turn')+'</h2><div class="prob big">'+fmt(s.problem)+'</div>'+(s.sim||s.viz||s.svg||s.fig?figs(s):'')+'<div id="hs"></div><div class="row">'+(Hs.length?'<button class="btn ghost" data-k="hint">Hint, '+Hs.length+' left</button>':'')+'<button class="btn" data-k="show">Show the solution</button></div></div>';
+  const hb=$(b,'[data-k=hint]');
+  if(hb)hb.onclick=()=>{if(used<Hs.length){$(b,'#hs').insertAdjacentHTML('beforeend','<div class="co say"><b>Hint '+(used+1)+'</b> '+fmt(Hs[used])+'</div>');used++;hb.textContent='Hint, '+(Hs.length-used)+' left';if(used>=Hs.length)hb.disabled=true}};
+  const open=()=>{
+    b.innerHTML=strip(s.title||'Your turn',s.problem,drawer(s))+split('<ol class="steps">'+lineSteps(s).map((x,i)=>wstep(x,i,true)).join('')+'</ol><div class="final rv" data-gate="'+id+'"><div class="fa"><b>Answer</b> '+fmt(s.answer)+'</div>'+rateHtml(id)+'</div>',figs(Object.assign({},s,{sim:null})),tail(s));
+    $$(b,'[data-r]').forEach(bt=>bt.onclick=()=>{const r=bt.dataset.r;S.solves[id]={r,h:used};save();if(r==='no')toast('Saved. The map offers it again.');else Ribbon.pulse(1);$$(b,'[data-r]').forEach(x=>x.classList.toggle('sel',x===bt));gate(false)});
   };
+  if(seen||FORCE){open();return}
+  $(b,'[data-k=show]').onclick=()=>{dropSim();open();dress(b);reveals=collect(b);shown=0;if(reveals.length)turnOn(reveals[shown++],true);gated=false;fit();navDraw();window.scrollTo(0,0)};
 }
 function sPredict(b,q,s){
-  const id=q.id+'-p'+V.i;
-  b.innerHTML='<div class="cols"><div class="ca"><h2>'+fmt(s.prompt)+'</h2><p class="mut">Lock in a guess first (say it out loud or write it). A wrong guess still helps you remember the answer.</p><button class="btn" data-k="lock">LOCKED IN MY GUESS</button></div><div class="cb slot" data-wait="Guess first. The answer lands here."></div></div>';
-  $(b,'[data-k=lock]').onclick=e=>{e.target.style.display='none';$(b,'.slot').innerHTML=note('keep','ANSWER',fmt(s.answer));if(!S.hooks[id]){S.hooks[id]=1;addXP(3,'predicted first')}save()};
+  const id=q.id+'-p'+V.i,sim=!!s.sim;
+  const t='<h2 class="ttl">'+(s.title?fmt(s.title):'Guess first')+'</h2><p class="lead">'+fmt(s.prompt)+'</p><div class="row"><button class="btn'+(sim?' ghost':'')+'" data-k="lock">I have a guess, show the answer</button></div><div class="slot" aria-live="polite"></div>';
+  b.innerHTML=sim||s.viz||s.svg||s.fig?split(t,figs(s),''):'<div class="mid">'+t+'</div>';
+  const show=()=>{const x=$(b,'[data-k=lock]').parentElement;x.style.display='none';$(b,'.slot').innerHTML='<div class="final on"><div class="fa">'+fmt(s.answer)+'</div></div>'};
+  if(V.back&&S.hooks[id]||FORCE)show();else $(b,'[data-k=lock]').onclick=()=>{show();S.hooks[id]=1;save();Ribbon.pulse(1);fit()};
 }
 /* idea, figure and code: lines, pictures, code, callouts */
-function sIdea(b,q,s){b.innerHTML=head(s)+cols(li(s.lines,s.focus),figs(s),codeHtml(s)+tail(s))}
+function sIdea(b,q,s){const w=figs(s);b.innerHTML=head(s)+split(li(s.lines,s.focus,s.at)+(w?codeHtml(s):''),w||codeHtml(s),tail(s))}
 function mathHtml(h){return String(h).indexOf('$')<0?h:String(h).replace(/\\\$/g,'\u0003').replace(/\$\$([\s\S]+?)\$\$|\$(?!\s)([^$<]*?[^\s$<])\$(?!\d)/g,(m,d,i)=>d!=null?mathR(d,true):mathR(i,false)).replace(/\u0003/g,'$')}
 /* shrink a formula that is wider than its box (phones); never below 60%, then a display formula scrolls */
-function fitMath(){document.querySelectorAll('.katex').forEach(function(k){var d=k.closest('.katex-display,.fbox.tex'),p=d||k.closest('p,li,td,div');if(!p)return;k.style.zoom='';var av=p.clientWidth,w=d?d.scrollWidth:k.offsetWidth;if(av>0&&w>av+1){k.style.zoom=Math.max(.6,av/w).toFixed(3)}})}
-(function(){var t=0,go=function(){cancelAnimationFrame(t);t=requestAnimationFrame(fitMath)};
- var init=function(){if(!document.body)return;new MutationObserver(go).observe(document.body,{childList:true,subtree:true});window.addEventListener('resize',go);window.addEventListener('load',go);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);go()};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();
-function sHtml(b,q,s){b.innerHTML=head(s)+'<div class="rv">'+mathHtml(s.html)+'</div><div class="tail">'+tail(s)+'</div>'}
+/* runs again when a step opens, because a closed step has no width to measure. Tables shrink to 72% at most, then they scroll */
+function fitMath(r=root){$$(r,'.tw').forEach(w=>{const t=$(w,'table');if(!t||!w.clientWidth||t.closest('.net'))return;t.style.zoom='';t.classList.remove('sq');let n=t.offsetWidth;if(innerWidth<1000&&n*.72>w.clientWidth){t.classList.add('sq');n=t.offsetWidth}if(n>w.clientWidth)t.style.zoom=Math.max(t.classList.contains('sq')?.64:.72,(w.clientWidth-1)/n).toFixed(3)});
+  $$(r,'.katex').forEach(k=>{const d=k.closest('.katex-display,.fbox'),p=d||k.closest('p,li,td,div');if(!p)return;k.style.zoom='';k.classList.remove('kw');const av=p.clientWidth;let w=d?mathW(k)+4:k.offsetWidth;
+    /* phone: a long formula goes to a second line after an operator instead of shrinking to tiny text */
+    if(d&&innerWidth<1000&&av>0&&av/w<.8){k.classList.add('kw');w=Math.max(...$$(k,'.base').map(x=>x.getBoundingClientRect().width))+4}
+    if(av>0&&w>av+1)k.style.zoom=Math.max(.6,av/w).toFixed(3)})}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(V.v==='quest')fit()});
+function sHtml(b,q,s){b.innerHTML=head(s)+split('<div class="hx">'+mathHtml(s.html)+'</div>','',tail(s))}
 function sDecode(b,q,s){
-  const f=figs(s);
-  b.innerHTML=head(s)+(s.tex?'<div class="fbox tex" data-noswipe>'+mathR(s.tex,true)+'</div>':'<div class="fbox">'+fmtF(s.formula)+'</div>')+(s.read?'<p class="mut">Read it aloud: '+fmt(s.read)+'</p>':'')+
-   '<div class="syms">'+(s.parts||[]).map((p,i)=>'<div class="sy rv" style="--c:var(--k'+(i%6)+')"><div class="g">'+(hasMath(p.sym)?fmt(p.sym):fmtF(p.sym))+'</div><div><div class="nm">'+fmt(p.name)+'</div><div>'+fmt(p.plain)+'</div>'+(p.effect?'<div class="ef">'+fmt(p.effect)+'</div>':'')+'</div></div>').join('')+'</div>'+
-   (f?cols('',f,tail(s)):'<div class="tail">'+tail(s)+'</div>');
+  /* formulas written side by side stand one per line, so none is cut or tiny */
+  const cut=s.tex?s.tex.split(/\\qquad(?![a-zA-Z])/).map(x=>x.trim()).filter(Boolean):[],whole=x=>{const y=x.replace(/\\[{}]/g,''),c=r=>(y.match(r)||[]).length;return c(/\{/g)===c(/\}/g)&&c(/\\begin/g)===c(/\\end/g)&&c(/\\left(?![a-z])/g)===c(/\\right(?![a-z])/g)};
+  const tex=cut.length>1&&cut.every(whole)?cut:[s.tex];
+  const f=figs(s),fx=(s.tex?'<div class="fbox tex" data-noswipe>'+tex.map(x=>mathR(x,true)).join('')+'</div>':'<div class="fbox">'+fmtF(s.formula)+'</div>')+(s.read?'<p class="mut read">'+fmt(s.read)+'</p>':'');
+  const P='<div class="syms">'+(s.parts||[]).map((p,i)=>'<div class="sy rv k'+(i%6)+'"'+(s.at&&s.at[i]!=null?' data-at="'+s.at[i]+'"':'')+'><div class="sg">'+(hasMath(p.sym)?fmt(p.sym):fmtF(p.sym))+'</div><div><b class="nm">'+fmt(calmCase(p.name))+'</b> '+fmt(p.plain)+(p.effect?' <span class="ef">'+fmt(p.effect)+'</span>':'')+'</div></div>').join('')+'</div>';
+  b.innerHTML=head(s)+(f?split(fx+P,f,tail(s)):'<div class="dec"><div class="dl">'+fx+'<div class="tail">'+tail(s)+'</div></div>'+P+'</div>');
 }
+/* old courses write names in capitals; show them as words but keep short acronyms and symbols */
+const calmCase=t=>{const s=String(t==null?'':t);if(s.indexOf('$')>=0||!/[A-Z]{4,}/.test(s)||/[a-z]{3,}.*[A-Z]{4,}.*[a-z]{3,}/.test(s))return s;let first=true;return s.replace(/[A-Z][A-Z'’-]{3,}|\b(?:OF|THE|TO|FOR|IN|PER|ONE|ALL|AND|A|AN|AT|BY|ON|OR|OUT|SUM|NEW|OLD|MAX|MIN|BOX|TOP|MAP)\b/g,m=>{const w=m.toLowerCase();if(first){first=false;return w[0].toUpperCase()+w.slice(1)}return w}).replace(/^./,c=>c.toUpperCase())};
 /* a worked / solved step: label, the working (text or $math$, a string or a list of lines), WHY it is done, optional extra html */
-const wy=(cls,label,html)=>'<div class="wy '+cls+'"><small>'+label+'</small><span>'+html+'</span></div>';
+const wy=(cls,label,html)=>'<div class="wy '+cls+'">'+(label?'<b>'+label+'</b> ':'')+html+'</div>';
 const wlines=w=>(Array.isArray(w)?w:[w==null?'':w]).map(x=>'<div class="wr">'+fmt(x)+'</div>').join('');
-/* the working of one line: typeset if it holds maths, else in the code font */
-function swork(x){const wk=Array.isArray(x.work)?x.work:[x.work==null?'':x.work];return wk.some(hasMath)?'<div class="sw mth">'+wlines(wk)+'</div>':'<div class="sw">'+fmtF(fmt(wk.join(' ')))+'</div>'}
-function wstep(x,rv,label){return '<li'+(rv?' class="rv"':'')+'><div class="wc"><span class="sl">'+fmt(x.label)+'</span>'+swork(x)+(x.why?wy('',label||'WHY',fmt(x.why)):'')+(x.html||'')+'</div></li>'}
-function sWorked(b,q,s){b.innerHTML=head(s)+work('<div class="prob">'+fmt(s.problem)+'</div><ol class="steps">'+(s.steps||[]).map(x=>wstep(x,true)).join('')+'</ol><div class="final rv">'+fmt(s.answer)+'</div>',s)}
+function swork(x){const wk=Array.isArray(x.work)?x.work:[x.work==null?'':x.work];return wk.some(hasMath)||/<(table|div|ul)/.test(wk.join(''))?'<div class="sw mth">'+wlines(wk)+'</div>':'<div class="sw">'+wk.map(w=>'<div class="wr">'+fmtF(fmt(w))+'</div>').join('')+'</div>'}
+/* the result a finished step shows on its one line: what stands after the last = of its working, unless the label already says it */
+function result(x){const w=(Array.isArray(x.work)?x.work:[x.work]).filter(Boolean).map(String).pop();if(!w||/<(table|div|ul)|\\begin/.test(w))return '';
+  const m=[...w.matchAll(/\$\$([\s\S]+?)\$\$|\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)/g)].pop(),t=m?(m[1]||m[2]):w;let d=0,at=-1;for(let i=0;i<t.length;i++){const c=t[i];if(c==='{'||c==='(')d++;else if(c==='}'||c===')')d--;else if((c==='='||t.startsWith('\\approx',i))&&d===0)at=c==='='?i+1:i+7}
+  if(at<0)return '';const r=t.slice(at).trim().replace(/[.,;]$/,''),plain=r.replace(/\\text\{[^}]*\}|\\[a-z]+|[{}\\,\s]/g,''),lab=String(x.label||'').replace(/[,\s]/g,'');if(!r||r.length>(m?70:34)||(r.match(/\{/g)||[]).length!==(r.match(/\}/g)||[]).length||(/\d/.test(plain)&&lab.includes(plain)))return '';return m?mathR(r,false):fmt(r)}
+/* where each number of the working comes from: "9 = 3 × 3, one filter; 128 = C_out" */
+const nums=x=>{const e=t=>esc(t).replace(/(\p{L})_([A-Za-z]+|\d)/gu,'$1<sub>$2</sub>');return x.nums?'<ul class="numnote">'+String(x.nums).replace(/\.$/,'').split(/;\s+/).map(t=>{const m=/^(.+?)\s=\s(.+)$/.exec(t);return '<li>'+(m?'<b>'+e(m[1])+'</b><span>'+e(m[2])+'</span>':'<span>'+e(t)+'</span>')+'</li>'}).join('')+'</ul>':''};
+function wstep(x,i,rv){const r=result(x);return '<li'+(rv?' class="rv"':'')+(x.at!=null?' data-at="'+x.at+'"':'')+'><button class="fl" type="button" aria-expanded="false"><span class="num">'+(i+1)+'</span><span class="lbl">'+fmt(String(x.label||'').replace(/^\s*\d+\.\s+/,''))+'</span>'+(r?'<span class="res">'+r+'</span>':'')+'</button><div class="wd">'+swork(x)+nums(x)+(x.why||x.reason?wy('','',fmt(x.why||x.reason)):'')+(x.html||'')+'</div></li>'}
+function sWorked(b,q,s){b.innerHTML=strip(s.title,s.problem,drawer(s))+split('<ol class="steps">'+lineSteps(s).map((x,i)=>wstep(x,i,true)).join('')+'</ol><div class="final rv"><div class="fa"><b>Answer</b> '+fmt(s.answer)+'</div></div>',figs(s),tail(s))}
+/* the network table and the unseen question are drawn by net.js */
+const API=()=>({fmt,mathR,icon:I_,calm:S.calm||FORCE,esc,shuffle,pulse:()=>SND.ok(),bad:()=>SND.bad(),back:V.back&&!!S.solves[QUESTS[V.q].id+'-s'+V.i],force:FORCE,refit:()=>{Rim.ask()},nav:navDraw,gate});
+function sNet(b,q,s){const id=q.id+'-s'+V.i;try{CTL=NetUI.net(b,s,Object.assign(API(),{done:r=>{S.solves[id]={r};save()}}))}catch(e){b.innerHTML=note('trap','Cannot build this table.',esc(e.message))}}
+function sUnseen(b,q,s){const id=q.id+'-s'+V.i;CTL=NetUI.unseen(b,s,Object.assign(API(),{done:r=>{S.solves[id]={r};save()}}))}
 
-/* ---------- maths steps: proof, graph, spot (find the mistake) ---------- */
-const PROOF_KIND={direct:'DIRECT PROOF',contradiction:'PROOF BY CONTRADICTION',induction:'PROOF BY INDUCTION',cases:'PROOF BY CASES',contrapositive:'PROOF BY CONTRAPOSITIVE',construction:'CONSTRUCTION',derivation:'DERIVATION'};
+
+/* ---------- maths steps: proof, spot (find the mistake), graph ---------- */
+const PROOF_KIND={direct:'Direct proof',contradiction:'Proof by contradiction',induction:'Proof by induction',cases:'Proof by cases',contrapositive:'Proof by contrapositive',construction:'Construction',derivation:'Derivation'};
 /* proof: claim, optional given, the plan in one sentence, then every line with the REASON it is allowed; ends with the conclusion and a QED box */
 function sProof(b,q,s){
-  const kind=PROOF_KIND[s.kind]||(s.kind?String(s.kind).toUpperCase():'PROOF');
-  b.innerHTML=head(s)+work('<div class="prob"><small class="pk">'+esc(kind)+'</small>'+(s.given?'<div><b>Given:</b> '+fmt(s.given)+'</div>':'')+'<div><b>Claim:</b> '+fmt(s.claim)+'</div></div>'+
-   co('ana','THE PLAN IN ONE SENTENCE',s.plan)+'<ol class="steps">'+(s.steps||[]).map(x=>wstep(Object.assign({},x,{why:x.why||x.reason}),true,'REASON')).join('')+'</ol>'+
-   '<div class="final qed rv">'+fmt(s.conclusion||'This is exactly what we wanted to show.')+' <span class="qedbox">&#8718;</span></div>',s);
+  const kind=PROOF_KIND[s.kind]||s.kind||'Proof';
+  b.innerHTML=strip(s.title,'<b>'+esc(kind)+'.</b> '+(s.given?'<b>Given</b> '+s.given+' ':'')+'<b>Claim</b> '+s.claim)+split(co('ana','The plan',s.plan)+'<ol class="steps">'+(s.steps||[]).map((x,i)=>wstep(x,i,true)).join('')+'</ol><div class="final rv"><div class="fa">'+fmt(s.conclusion||'This is exactly what we wanted to show.')+' &#8718;</div></div>',figs(s),tail(s));
 }
 /* spot: a worked solution with a planted mistake. Tap the line you think is wrong; the engine tells you why that line is right or wrong */
 function sSpot(b,q,s){
   const id=q.id+'-x'+V.i,st=s.steps||[],need=st.filter(x=>x.wrong).length||1,found=new Set();let tries=0;
-  const prior=S.spot[id],done0=!!prior;gate(!done0);
-  const lineHtml=(x,i)=>'<li class="sp" data-i="'+i+'" tabindex="0" role="button"><div class="wc"><span class="sl">'+fmt(x.label||('Line '+(i+1)))+'</span>'+swork(x)+'<div class="spf"></div></div></li>';
-  b.innerHTML='<h2>'+fmt(s.title||'Find the mistake')+'</h2><div class="prob">'+fmt(s.problem)+'</div><p class="mut">'+fmt(s.intro||(need>1?'This solution has '+need+' mistakes. Tap each line you think is wrong.':'This solution has ONE mistake. Tap the line you think is wrong. Say why before you tap.'))+'</p><div class="cols one"><ol class="steps">'+st.map(lineHtml).join('')+'</ol></div><div id="spo"></div><div class="row"><button class="btn ghost sm2" data-k="show">SHOW ME THE MISTAKE</button></div>';
+  const done0=!!S.spot[id]||FORCE;gate(!done0);
+  const lineHtml=(x,i)=>'<li class="sp" data-i="'+i+'" tabindex="0" role="button"><span class="num">'+(i+1)+'</span><div class="wd"><span class="lbl">'+fmt(x.label||('Line '+(i+1)))+'</span>'+swork(x)+'<div class="spf"></div></div></li>';
+  b.innerHTML=strip(s.title||'Find the mistake',s.problem)+split('<p class="intro">'+fmt(s.intro||(need>1?'This solution has '+need+' mistakes. Tap each line you think is wrong.':'This solution has one mistake. Decide why a line is wrong, then tap it.'))+'</p><ol class="steps spots">'+st.map(lineHtml).join('')+'</ol><div id="spo" aria-live="polite"></div><div class="row"><button class="btn ghost sm2" data-k="show">Show me the mistake</button></div>',figs(s),'');
   const lis=$$(b,'li.sp'),out=$(b,'#spo');
   function mark(i){
     const x=st[i],li=lis[i],f=$(li,'.spf');li.classList.add(x.wrong?'bad':'fine');
-    f.innerHTML=x.wrong?wy('bad','THE MISTAKE',fmt(x.mistake||x.why||'This line breaks a rule.'))+(x.fix?wy('fixd','CORRECT LINE',wlines(x.fix)):''):wy('','THIS LINE IS FINE',fmt(x.why||'Nothing wrong here: it follows from the line before.'));
+    f.innerHTML=x.wrong?wy('bad','The mistake.',fmt(x.mistake||x.why||'This line breaks a rule.'))+(x.fix?wy('fixd','Correct line.',wlines(x.fix)):''):wy('','This line is right.',fmt(x.why||'It follows from the line before.'));
     if(x.wrong)found.add(i);
   }
   function finish(quiet){
-    gate(false);$$(b,'li.sp').forEach(l=>l.classList.add('locked'));$(b,'[data-k=show]').style.display='none';
-    out.innerHTML='<div class="final">'+fmt(s.answer||'Mistake found.')+'</div>'+note('keep','KEEP THIS',s.lesson&&fmt(s.lesson));
-    if(!quiet&&!S.spot[id]){S.spot[id]={t:tries};addXP(tries===0?8:tries===1?5:3,tries===0?'spotted it first try':'spotted it');save()}
+    gate(false);lis.forEach(l=>l.classList.add('locked'));$(b,'[data-k=show]').style.display='none';
+    out.innerHTML='<div class="final on"><div class="fa">'+fmt(s.answer||'Mistake found.')+'</div></div>'+note('keep','Keep this',s.lesson&&fmt(s.lesson));
+    if(!quiet&&!S.spot[id]){S.spot[id]={t:tries};save()}fitMath();
   }
   if(done0){st.forEach((x,i)=>{if(x.wrong)mark(i)});finish(true);return}
   function pick(i){
-    if(lis[i].classList.contains('bad')||lis[i].classList.contains('fine'))return;
-    if(st[i].wrong){SND.ok();mark(i);if(found.size>=need)finish(false);else out.innerHTML='<div class="co say"><small>'+found.size+' OF '+need+' FOUND</small>Keep going: there is another one.</div>'}
-    else{tries++;SND.bad();S.combo=0;mark(i);out.innerHTML='<div class="co say"><small>NOT THAT ONE</small>That line is correct (read the note under it). Try another line.</div>'}
+    if(lis[i].classList.contains('bad')||lis[i].classList.contains('fine')||lis[i].classList.contains('locked'))return;
+    if(st[i].wrong){SND.ok();mark(i);if(found.size>=need)finish(false);else out.innerHTML=note('say',found.size+' of '+need+' found.','There is another one.')}
+    else{tries++;SND.bad();mark(i);out.innerHTML=note('say','Not that one.','That line is correct. The reason is written under it. Try another line.')}
+    fitMath();
   }
   lis.forEach((l,i)=>{l.onclick=()=>pick(i);l.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();pick(i)}}});
   $(b,'[data-k=show]').onclick=()=>{tries=Math.max(tries,2);st.forEach((x,i)=>{if(x.wrong&&!found.has(i))mark(i)});finish(false)};
@@ -533,7 +591,7 @@ function graphSvg(G){
 }
 function sGraph(b,q,s){
   const caps=s.captions||{},ks=Object.keys(caps).map(Number).sort((a,b)=>a-b);
-  b.innerHTML=head(s)+'<div class="rv">'+cols('','<div class="vizbox">'+graphSvg(s)+'</div>',ks.length?'<div class="gcaps">'+ks.map(k=>'<p class="gcap" data-s="'+k+'"><b class="gn">'+k+'</b> '+fmt(caps[k])+'</p>').join('')+'</div>':'')+'</div>'+cols(li(s.lines),'',tail(s));
+  b.innerHTML=head(s)+split((ks.length?'<div class="gcaps rv">'+ks.map(k=>'<p class="gcap" data-s="'+k+'"><b class="gn">'+k+'</b> '+fmt(caps[k])+'</p>').join('')+'</div>':'')+li(s.lines,s.focus),'<div class="vizbox fx">'+graphSvg(s)+'</div>',tail(s));
 }
 
 /* ---------- lab (sliders + live outputs + plot/svg) ---------- */
@@ -552,10 +610,11 @@ function fnum(v,f){
 function sLab(b,q,s){
   const C=s.controls||[],names=C.map(c=>c.id);const vals={};C.forEach(c=>vals[c.id]=c.value!=null?c.value:c.min);
   const O=(s.outputs||[]).map(o=>Object.assign({},o,{fn:compile(o.expr,names)}));
-  b.innerHTML=head(s)+'<div class="lab"><div class="ctls">'+C.map(c=>'<div class="ctl"><label><span>'+fmt(c.label||c.id)+'</span><b data-v="'+c.id+'"></b></label><input type="range" data-id="'+c.id+'" min="'+c.min+'" max="'+c.max+'" step="'+(c.step||1)+'" value="'+vals[c.id]+'"></div>').join('')+
-   '<div class="outs">'+O.map((o,i)=>'<div class="out"><span>'+fmt(o.label)+'</span><b data-o="'+i+'"></b></div>').join('')+'</div></div><div class="vizbox" id="lv"></div></div>'+
-   cols(s.tries&&s.tries.length?'<h3>TRY THIS</h3><ul class="tries">'+s.tries.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ul>':'','',tail(s));
-  const lv=$(b,'#lv');
+  b.innerHTML=head(s)+'<div class="lab"><div class="ctls">'+C.map(c=>'<div class="ctl"><label><span>'+fmt(c.label||c.id)+'</span><b data-v="'+c.id+'"></b></label><input type="range" data-id="'+c.id+'" aria-label="'+esc(String(c.label||c.id).replace(/<[^>]+>|\$/g,''))+'" min="'+c.min+'" max="'+c.max+'" step="'+(c.step||1)+'" value="'+vals[c.id]+'"></div>').join('')+
+   '<div class="outs">'+O.map((o,i)=>'<div class="out"><span>'+fmt(o.label)+'</span><b data-o="'+i+'"></b></div>').join('')+'</div>'+(s.tries&&s.tries.length?'<div class="tries"><h3>Try this</h3><ul>'+s.tries.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ul></div>':'')+'</div><div class="lv"><div class="vizbox" id="lv"></div><div class="tail">'+tail(s)+'</div></div></div>';
+  if(!s.svg&&!(s.plot&&s.plot.series)){$(b,'.lab').classList.add('np');$(b,'#lv').replaceWith($(b,'.outs'))}
+  const t0=$(b,'.tries');if(t0)$(b,'.lv .tail').before(t0);
+  const lv=$(b,'#lv')||document.createElement('div');
   const tpl=s.svg||'';
   const tplFns=[...tpl.matchAll(/\{\{([^}]+)\}\}/g)].map(m=>[m[0],compile(m[1],names)]);
   const series=(s.plot&&s.plot.series||[]).map((p,i)=>Object.assign({color:PL.series[i%PL.series.length]},p,{fn:compile(p.expr,names.concat('x'))}));
@@ -567,7 +626,7 @@ function sLab(b,q,s){
     if(series.length)html+=plotSvg(s.plot,series,vals);
     lv.innerHTML=html||'<p class="mut">Move the sliders.</p>';
   }
-  $$(b,'input[type=range]').forEach(r=>r.oninput=()=>{vals[r.dataset.id]=+r.value;draw()});
+  $$(b,'input[type=range]').forEach(r=>{const pc=()=>r.style.setProperty('--v',100*(r.value-r.min)/(r.max-r.min)+'%');pc();r.oninput=()=>{vals[r.dataset.id]=+r.value;pc();draw()}});
   b._lab={C,O,vals,draw};draw();
 }
 function niceStep(raw){if(!(raw>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/e;return (f<=1?1:f<=2?2:f<=5?5:10)*e}
@@ -586,18 +645,17 @@ function plotSvg(P,series,vals){
 /* ---------- brain dump ---------- */
 function sDump(b,q,s){
   const id=q.id+'-d'+V.i;let left=60,iv=null;
-  b.innerHTML='<h2>Brain dump: 60 seconds</h2><div class="cols"><div class="ca"><p>'+fmt(s.prompt||'Write everything you remember from this quest. No peeking.')+'</p><div class="row"><button class="btn" data-k="go">START 60 S</button><span class="timer-big" id="dt"></span><button class="btn ghost sm2" data-k="skip">SKIP TO CHECK</button></div><textarea placeholder="Type it, say it out loud, or write on paper."></textarea></div><div class="cb slot pts" data-wait="Write first. The checklist appears here."></div></div>';
-  const reveal=()=>{clearInterval(iv);const p=$(b,'.pts');if(p.innerHTML)return;p.innerHTML='<h3>CHECK YOURSELF: TICK WHAT YOU REMEMBERED</h3>'+(s.points||[]).map(p=>'<label><input type="checkbox"><span>'+fmt(p)+'</span></label>').join('')+'<button class="btn good" data-k="fin">DONE</button>';
-    $(p,'[data-k=fin]').onclick=()=>{const n=$$(p,'input:checked').length,was=S.dumps[id]||0;if(n>was)addXP((n-was)*3,'brain dump '+n+'/'+(s.points||[]).length);S.dumps[id]=Math.max(n,was);save();next()}};
-  $(b,'[data-k=go]').onclick=e=>{e.target.style.display='none';$(b,'#dt').textContent=left;iv=setInterval(()=>{left--;$(b,'#dt').textContent=left;if(left<=0)reveal()},1000)};
-  $(b,'[data-k=skip]').onclick=reveal;
+  b.innerHTML='<div class="mid"><h2 class="ttl">'+fmt(s.title||'Write down everything you remember')+'</h2><p class="lead">'+fmt(s.prompt||'Sixty seconds, no peeking.')+'</p><textarea aria-label="Your notes" placeholder="Type it, say it out loud, or write on paper."></textarea><div class="row"><button class="btn ghost" data-k="go">Start 60 seconds</button><span class="tmr" id="dt"></span><button class="btn" data-k="skip">Check against the list</button></div><div class="pts"></div></div>';
+  const reveal=()=>{clearInterval(iv);const p=$(b,'.pts');if(p.innerHTML)return;p.innerHTML='<h3>Tick what you had</h3>'+(s.points||[]).map(p=>'<label><input type="checkbox"><span>'+fmt(p)+'</span></label>').join('')+'<button class="btn" data-k="fin">Done</button>';
+    $(p,'[data-k=fin]').onclick=()=>{S.dumps[id]=Math.max($$(p,'input:checked').length,S.dumps[id]||0);save();next()}};
+  $(b,'[data-k=go]').onclick=e=>{e.target.style.display='none';$(b,'#dt').textContent=left;iv=setInterval(()=>{if(!b.isConnected)return clearInterval(iv);left--;$(b,'#dt').textContent=left;if(left<=0)reveal()},1000)};
+  $(b,'[data-k=skip]').onclick=reveal;if(FORCE)reveal();
 }
 
 /* ---------- quiz ---------- */
 function quizHtml(Qn){
-  const opts=shuffle([Qn.answer].concat(Qn.wrong||[]));Qn._o=opts;
-  const qs=qSrc(Qn);
-  return (Qn.tag||qs?'<div class="chips">'+(Qn.tag?'<span class="chip b">'+esc(Qn.tag)+'</span>':'')+(qs?'<span class="chip src" title="Where this comes from">'+srcText(qs)+'</span>':'')+'</div>':'')+'<div class="cols"><div class="ca"><h2 class="qq">'+fmt(Qn.q)+'</h2><div class="opts">'+opts.map((t,i)=>'<button class="opt" data-i="'+i+'"><span class="k">'+'ABCD'[i]+'</span><span>'+fmt(t)+'</span></button>').join('')+'</div></div><div class="cb fb"></div></div>';
+  const opts=FORCE?[Qn.answer].concat(Qn.wrong||[]):shuffle([Qn.answer].concat(Qn.wrong||[]));Qn._o=opts;const short=opts.every(t=>String(t).replace(/<[^>]+>/g,'').length<34);
+  return '<div class="mid quiz"><h2 class="qq">'+fmt(Qn.q)+'</h2><div class="opts'+(short?' two':'')+'">'+opts.map((t,i)=>'<button class="opt" data-i="'+i+'"><span class="k">'+'ABCD'[i]+'</span><span>'+fmt(t)+'</span></button>').join('')+'</div><div class="fb" aria-live="polite"></div></div>';
 }
 function bindQuiz(box,Qn,onDone){
   box.innerHTML=quizHtml(Qn);const ai=Qn._o.indexOf(Qn.answer);let locked=false;
@@ -606,61 +664,53 @@ function bindQuiz(box,Qn,onDone){
     if(locked)return;locked=true;const i=+b.dataset.i,ok=i===ai;
     $$(box,'.opt').forEach((x,k)=>{x.disabled=true;if(k===ai)x.classList.add('ok');else if(x===b)x.classList.add('bad')});
     const r=S.ans[Qn.id]||{n:0,c:0,first:false};r.n++;if(ok)r.c++;if(r.n===1)r.first=ok;r.last=ok;S.ans[Qn.id]=r;
-    if(ok){S.combo++;S.best=Math.max(S.best,S.combo);SND.ok();award('first');if(S.combo>=5)award('combo5');addXP(r.n===1?10:4,r.n===1?'first try'+(S.combo>=3?'  COMBO x'+S.combo:''):'got it this time')}
-    else{S.combo=0;SND.bad()}
-    save();renderHud();
-    $(box,'.fb').innerHTML='<div class="verdict '+(ok?'ok':'bad')+'">'+(ok?'CORRECT!':'NOT QUITE. ANSWER: '+'ABCD'[ai])+'</div><div class="why">'+fmt(Qn.why||'')+'</div>'+(ok?'':'<p class="mut sm">Saved to your retry list. Wrong answers are where learning happens.</p>')+(onDone?'<button class="btn" data-k="nx">NEXT QUESTION</button>':'');
-    if(onDone){$(box,'[data-k=nx]').onclick=()=>onDone(ok)}else gate(false);
+    ok?SND.ok():SND.bad();save();
+    $(box,'.fb').innerHTML='<div class="verdict '+(ok?'ok':'bad')+'">'+(ok?I_.ok+'Correct':I_.bad+'The answer is '+'ABCD'[ai])+'</div><div class="why">'+fmt(Qn.why||'')+'</div>'+(ok?'':'<p class="mut sm">Saved to your retry list.</p>')+(onDone?'<button class="btn" data-k="nx">Next question</button>':'');
+    if(onDone)$(box,'[data-k=nx]').onclick=()=>onDone(ok);else{gate(false);see($(box,'.fb'))}
   });
 }
-/* a question already answered once never blocks NEXT again; arriving by BACK shows the answer and the explanation instead of asking again */
-function viewQuiz(box,Qn){box.innerHTML=quizHtml(Qn);const ai=Qn._o.indexOf(Qn.answer),a=S.ans[Qn.id];
+/* a question already answered once never blocks Next again; arriving by Back shows the answer and the explanation */
+function viewQuiz(box,Qn){box.innerHTML=quizHtml(Qn);const ai=Qn._o.indexOf(Qn.answer);
   $$(box,'.opt').forEach((x,k)=>{x.disabled=true;if(k===ai)x.classList.add('ok')});
-  $(box,'.fb').innerHTML='<div class="verdict ok">ANSWER: '+'ABCD'[ai]+'</div><div class="why">'+fmt(Qn.why||'')+'</div><p class="mut sm">You answered this one already'+(a&&a.last===false?' (last time you missed it)':'')+'. Press NEXT to carry on.</p>'}
+  $(box,'.fb').innerHTML='<div class="verdict ok">The answer is '+'ABCD'[ai]+'</div><div class="why">'+fmt(Qn.why||'')+'</div>'}
 function sQuestion(b,q,s){const Qn=BANK[s.id],done=!!S.ans[Qn.id];if(V.back&&done){viewQuiz(b,Qn);gate(false);return}gate(!done);bindQuiz(b,Qn,null)}
 
 /* ---------- flashcards + spaced review ---------- */
 const IV=[0,1,2,4,7,14];
-function rate(id,ok){const c=S.cards[id]||{box:0,due:today(),n:0};c.n++;if(ok){c.box=Math.min(5,c.box+1);c.due=addDays(IV[c.box])}else{c.box=1;c.due=today()}S.cards[id]=c;save();if(ok)addXP(1,'card')}
+function rate(id,ok){const c=S.cards[id]||{box:0,due:today(),n:0};c.n++;if(ok){c.box=Math.min(5,c.box+1);c.due=addDays(IV[c.box])}else{c.box=1;c.due=today()}S.cards[id]=c;save()}
 function cardRunner(el,ids,opts){
   opts=opts||{};let i=0,hit=0;const list=ids.slice(),again=[];
   function draw(){
     if(i>=list.length){
-      el.innerHTML='<div class="big2">'+hit+' / '+list.length+'</div><p>'+(opts.review?'Review done. Cards you got right come back later: gaps grow 1, 2, 4, 7, 14 days.':'Cards saved. They show up in your daily review when due.')+'</p><button class="btn" data-k="c">CONTINUE</button>';
+      el.innerHTML='<p class="lead"><b>'+hit+' of '+list.length+'</b> remembered. '+(opts.review?'Cards you got right come back after 1, 2, 4, 7 and 14 days.':'They return in your review when they are due.')+'</p><button class="btn" data-k="c">Continue</button>';
       $(el,'[data-k=c]').onclick=()=>opts.review?go({v:'map'}):(gate(false),opts.done&&opts.done(),next());return;
     }
     const id=list[i],c=CARDS[id];
-    el.innerHTML='<p class="mut sm">CARD '+(i+1)+' / '+list.length+'. Click the card to flip.</p><div class="fcard"><div>'+fmt(c.f)+'</div><div class="a">'+fmt(c.b)+'</div><div class="tip">CLICK TO FLIP</div></div><div class="row" id="rt" style="visibility:hidden"><button class="btn" data-k="ag">AGAIN</button><button class="btn good" data-k="gt">GOT IT</button><span class="mut sm">Honest rating = better schedule.</span></div>';
-    const fc=$(el,'.fcard');fc.onclick=()=>{fc.classList.add('open');$(el,'#rt').style.visibility='visible'};
+    el.innerHTML='<p class="mut sm">Card '+(i+1)+' of '+list.length+'</p><button class="fcard g rim" type="button"><span>'+fmt(c.f)+'</span><span class="a">'+fmt(c.b)+'</span><span class="tip mut sm">Say the answer, then tap to check</span></button><div class="row rt"><button class="btn ghost" data-k="ag">Again</button><button class="btn" data-k="gt">I knew it</button></div>';
+    const fc=$(el,'.fcard');fc.onclick=()=>{el.classList.add('open');Rim.ask()};el.classList.remove('open');
     $(el,'[data-k=ag]').onclick=()=>{rate(id,false);if(opts.review&&!again.includes(id)){again.push(id);list.push(id)}i++;draw()};
-    $(el,'[data-k=gt]').onclick=()=>{rate(id,true);hit++;i++;draw()};
+    $(el,'[data-k=gt]').onclick=()=>{rate(id,true);hit++;Ribbon.pulse(.6);i++;draw()};
   }
   draw();
 }
-function sCards(b,q){gate(!S.cd[q.id]);b.innerHTML='<h2>Flip each card. Be honest.</h2><div id="cr"></div>';cardRunner($(b,'#cr'),q.cardsList,{done:()=>{S.cd[q.id]=1;save()}})}
+function sCards(b,q){gate(!S.cd[q.id]);b.innerHTML='<div class="mid"><h2 class="ttl">Flashcards</h2><div id="cr"></div></div>';cardRunner($(b,'#cr'),q.cardsList,{done:()=>{S.cd[q.id]=1;save()}})}
 function rReview(){
-  const d=dueIds(),total=Object.keys(S.cards).filter(id=>CARDS[id]).length;
-  root.onclick=null;
-  root.innerHTML='<div class="panel"><div class="chips"><span class="chip r">DAILY REVIEW</span></div><div id="rv"></div></div>';
+  const d=dueIds(),total=Object.keys(S.cards).filter(id=>CARDS[id]).length;root.innerHTML='<div class="mid"><h1>Review</h1><div id="rv"></div></div>';
   const el=$(root,'#rv');
   if(!d.length){const nx=Object.values(S.cards).map(c=>c.due).sort()[0];
-    el.innerHTML='<h2>Nothing due right now</h2><p>'+(total?(nx?'Next cards due: <b>'+nx+'</b>.':''):'No cards yet. Finish a quest and flip its cards: they land here.')+'</p><button class="btn" data-k="m">BACK TO THE MAP</button>';$(el,'[data-k=m]').onclick=()=>go({v:'map'})}
-  else{el.innerHTML='<h2>Spaced review: '+d.length+' due</h2><div id="cr"></div>';cardRunner($(el,'#cr'),shuffle(d),{review:true})}
+    el.innerHTML='<p class="lead">Nothing is due right now. '+(total?(nx?'The next cards are due on '+nx+'.':''):'Finish a quest and its cards come here.')+'</p><button class="btn" data-k="m">Back to the map</button>';$(el,'[data-k=m]').onclick=()=>go({v:'map'})}
+  else{el.innerHTML='<p class="mut">'+d.length+' due</p><div id="cr"></div>';cardRunner($(el,'#cr'),shuffle(d),{review:true})}
 }
 
-/* ---------- recap / quest complete ---------- */
+/* ---------- recap ---------- */
 function sRecap(b,q){
-  const R=q.recap||{},st=qStats(q),nx=QUESTS[q.n];
-  const taught=q.steps.flatMap(x=>x.teaches||[]),hook=q.next_hook||(nx&&(nx.question||'Next: '+nx.title));
-  b.innerHTML=track(q.n-1)+'<h2>Quest '+q.n+' recap</h2>'+cols('<ul class="lines">'+(R.lines||q.outcomes||[]).map(l=>'<li>'+fmt(l)+'</li>').join('')+'</ul>'+note('keep','YOU NOW KNOW',taught.length&&chips(taught)),'',
-   note('ana','TEACH-BACK  30 SECONDS',fmt(R.teach||'Explain this quest out loud as if to a friend who has never heard of it. Where you get stuck is what to re-read.'))+
-   note('eg','QUEST RESULT','First-try score: <b>'+st.first+' / '+st.n+'</b> questions.')+note('say','NEXT UP',hook&&fmt(hook)))+
-   sprites(['trophy',5],['star',5])+'<button class="btn big" data-k="m">BACK TO THE MAP</button>';
-  $(b,'[data-k=m]').onclick=()=>go({v:'map'});
-  if(!S.done[q.id]){S.done[q.id]=true;save();SND.lvl();confetti(40);addXP(25,'quest '+q.n+' complete');award('clear1');if(st.n&&st.first===st.n)award('perfect');if(QUESTS.every(x=>S.done[x.id]))award('allclear')}
+  const R=q.recap||{},st=qStats(q),nx=QUESTS[q.n],taught=q.steps.flatMap(x=>x.teaches||[]),hook=q.next_hook||(nx&&(nx.question||nx.title));
+  b.innerHTML='<div class="mis"><h1>Recap: '+esc(q.title)+'</h1><ul class="lines">'+(R.lines||q.outcomes||[]).map(l=>'<li>'+fmt(l)+'</li>').join('')+'</ul>'+
+   note('ana','Say it out loud.',fmt(R.teach||'Explain this quest as if to a friend who has never heard of it. Where you get stuck is what to read again.'))+note('keep','Covered here.',taught.length&&chips(taught))+(st.n?note('eg','Questions right the first time:',st.first+' of '+st.n+'.'):'')+note('say','Next.',hook&&fmt(hook))+'</div>';
+  endQuest(q);
 }
 
-/* ---------- raid (boss) + retry ---------- */
+/* ---------- mixed test + retry ---------- */
 function pickRaid(n){
   const ids=Object.keys(BANK);const pool=[];
   ids.forEach(id=>{const a=S.ans[id];const w=a?(a.last===false?4:1):2;for(let j=0;j<w;j++)pool.push(id)});
@@ -669,17 +719,15 @@ function pickRaid(n){
   for(let i=1;i<out.length;i++)if(BANK[out[i]].quest===BANK[out[i-1]].quest)for(let j=i+1;j<out.length;j++)if(BANK[out[j]].quest!==BANK[out[i-1]].quest){[out[i],out[j]]=[out[j],out[i]];break}
   return out;
 }
-function rRaid(){raidMenu('raid')}
-function rRetry(){raidMenu('retry')}
-function raidMenu(mode){
-  root.onclick=null;
-  const el=document.createElement('div');el.className='panel';root.innerHTML='';root.appendChild(el);
-  const m=missIds(),total=Object.keys(BANK).length;
+function rRaid(){testMenu('raid')}
+function rRetry(){testMenu('retry')}
+function testMenu(mode){
+  root.innerHTML='<div class="mid"></div>';const el=root.firstChild,m=missIds(),total=Object.keys(BANK).length;
   if(mode==='retry'){
-    el.innerHTML='<div class="chips"><span class="chip r">RETRY</span></div><h2>Retry your misses</h2><p>'+(m.length?'You have <b>'+m.length+'</b> missed question'+(m.length>1?'s':'')+'. Fixing these is the fastest way to turn weak spots into points.':'No missed questions right now.')+'</p><button class="btn">'+(m.length?'RETRY NOW':'BACK TO THE MAP')+'</button>';
+    el.innerHTML='<h1>Retry misses</h1><p class="lead">'+(m.length?m.length+' question'+(m.length>1?'s':'')+' to fix.':'No missed questions right now.')+'</p><button class="btn">'+(m.length?'Start':'Back to the map')+'</button>';
     $(el,'button').onclick=()=>m.length?runQuiz(el,shuffle(m),'retry'):go({v:'map'});
   }else{
-    el.innerHTML='<div class="chips"><span class="chip r">BOSS RAID</span></div>'+sprites(['boss',7])+'<h2>Mixed questions from every quest</h2><p>Interleaved on purpose: mixing topics feels harder and sticks better. Your missed questions appear more often. Miss one and it comes back once before the boss falls.'+(Object.keys(S.ans).length<8?' <b>Tip:</b> finish a few quests first.':'')+'</p><div class="row"><button class="btn" data-n="20">FULL RAID: '+Math.min(20,total)+' Q</button><button class="btn ghost" data-n="8">QUICK RAID: '+Math.min(8,total)+' Q</button></div>';
+    el.innerHTML='<h1>Mixed test</h1><p class="lead">Questions from every quest in a mixed order. Mixing feels harder and sticks better. Your misses appear more often, and a miss comes back once.</p><div class="row"><button class="btn" data-n="20">'+Math.min(20,total)+' questions</button><button class="btn ghost" data-n="8">'+Math.min(8,total)+' questions</button></div>';
     $$(el,'[data-n]').forEach(b=>b.onclick=()=>runQuiz(el,pickRaid(+b.dataset.n),'raid'));
   }
 }
@@ -687,23 +735,18 @@ function runQuiz(el,ids,mode){
   const queue=ids.slice(),total=ids.length;let done=0,okFirst=0;const byQ={},seen=new Set();
   function draw(){
     if(!queue.length){
-      const acc=Math.round(100*okFirst/total);S.raids+=mode==='raid'?1:0;
-      const bonus=mode==='raid'?(acc>=80?30:10):5;addXP(bonus,mode==='raid'?'raid clear':'retry done');
-      if(mode==='raid'&&acc>=80){award('boss');confetti(60)}
-      if(mode==='retry'&&!missIds().length)award('comeback');
-      const rows=Object.keys(byQ).map(k=>{const qq=QUESTS[qIdx(k)];return '<div class="out"><span>'+esc(qq.title)+'</span><b>'+byQ[k][0]+' / '+byQ[k][1]+'</b></div>'}).join('');
-      el.innerHTML=sprites(['trophy',6])+'<div class="big2">'+acc+'%</div><p>'+okFirst+' of '+total+' right on the first try. '+(acc>=85?'Exam-ready on these.':acc>=65?'Solid. Retry the misses and you are there.':'Good data. Your retry list now shows exactly what to study.')+'</p><div class="outs" style="margin:12px 0">'+rows+'</div><div class="row"><button class="btn" data-k="a">'+(mode==='raid'?'RAID AGAIN':'BACK')+'</button><button class="btn ghost" data-k="m">BACK TO THE MAP</button></div>';
-      $(el,'[data-k=a]').onclick=()=>mode==='raid'?raidMenu('raid'):go({v:'map'});$(el,'[data-k=m]').onclick=()=>go({v:'map'});return;
+      const rows=Object.keys(byQ).map(k=>{const qq=QUESTS[qIdx(k)];return '<div class="out"><span>'+esc(qq.title)+'</span><b>'+byQ[k][0]+' of '+byQ[k][1]+'</b></div>'}).join('');
+      el.innerHTML='<h1>'+okFirst+' of '+total+' right the first time</h1><p class="lead">'+(okFirst>=total*.85?'Ready on these.':'Your retry list now holds exactly what to study.')+'</p><div class="outs">'+rows+'</div><div class="row"><button class="btn" data-k="a">'+(mode==='raid'?'Another test':'Back')+'</button><button class="btn ghost" data-k="m">Map</button></div>';
+      $(el,'[data-k=a]').onclick=()=>mode==='raid'?testMenu('raid'):go({v:'map'});$(el,'[data-k=m]').onclick=()=>go({v:'map'});return;
     }
     const id=queue.shift(),Qn=BANK[id];
-    const hp=Array.from({length:total},(_,i)=>'<i class="'+(i<done?'lost':'')+'"></i>').join('');
-    el.innerHTML='<div class="boss">'+(mode==='raid'?icon('boss',4):icon('flag',4))+'<div class="hp" title="Boss HP">'+hp+'</div><span class="chip">'+(done+1)+' / '+total+'</span></div><div id="rq"></div>';
+    el.innerHTML='<div class="run"><span class="tube"><i style="--p:'+done/total+'"></i></span><span class="mut">'+(done+1)+' of '+total+'</span></div><div id="rq"></div>';
     bindQuiz($(el,'#rq'),Qn,good=>{
       byQ[Qn.quest]=byQ[Qn.quest]||[0,0];
       if(!seen.has(id)){seen.add(id);byQ[Qn.quest][1]++;if(good){okFirst++;byQ[Qn.quest][0]++}}
       if(good){done++}else if(!queue.includes(id)&&mode==='raid'&&!Qn._requeued){Qn._requeued=true;queue.push(id)}else{done++}
-      draw();
-    });
+      draw();window.scrollTo(0,0);
+    });fitMath();
   }
   draw();
 }
@@ -713,7 +756,7 @@ addEventListener('keydown',e=>{
   const tg=e.target;if(['TEXTAREA','INPUT'].includes(tg.tagName)&&tg.type!=='checkbox'&&tg.type!=='range'){if(e.key==='Escape'){const t=topOverlay();t&&t.remove()}return}
   const k=e.key;
   if(k==='Escape'){const t=topOverlay();if(t){t.remove();return}}
-  if(topOverlay()){const t=topOverlay();if(t.classList.contains('lvlov')){t.remove();e.preventDefault()}return}
+  if(topOverlay())return
   if(k==='g'||k==='G'){glToggle(true);return}
   if(k==='h'||k==='H'){go({v:'map'});return}
   if(k==='r'||k==='R'){go({v:'review'});return}
@@ -722,8 +765,10 @@ addEventListener('keydown',e=>{
   const qz=$(root,'.opts');
   if(qz&&!$(root,'.opt[disabled]')){const idx='abcd'.indexOf(k.toLowerCase()),n=/^[1-4]$/.test(k)?+k-1:idx;if(n>=0&&n<4){let box=qz;while(box&&!box._pick)box=box.parentElement;if(box)box._pick(n);return}}
   if(V.v!=='quest')return;
-  if(['ArrowRight','PageDown'].includes(k)||((k===' '||k==='Enter')&&!['BUTTON'].includes(tg.tagName))){e.preventDefault();next()}
-  else if(['ArrowLeft','PageUp'].includes(k)){e.preventDefault();prev()}
+  if(k==='PageDown'||k==='ArrowRight'&&e.shiftKey){e.preventDefault();pageNext()}
+  else if(k==='PageUp'||k==='ArrowLeft'&&e.shiftKey){e.preventDefault();pagePrev()}
+  else if(k==='ArrowRight'||((k===' '||k==='Enter')&&!['BUTTON','SUMMARY'].includes(tg.tagName))){e.preventDefault();next()}
+  else if(k==='ArrowLeft'){e.preventDefault();prev()}
 });
 /* Swipe = next / back. It must never fire by accident, so a swipe counts only when it is one clearly horizontal, deliberate finger:
    - not a pinch: a second finger at any moment cancels the gesture (pinching to zoom used to flip the slide)
@@ -732,7 +777,7 @@ addEventListener('keydown',e=>{
    - not from the very edge of the screen (the phone's own back gesture lives there)
    - long enough (130 px), mostly horizontal (dx > 2.2 dy) and quick (under 700 ms)
    Turn it off completely in Menu if you still hit it by mistake. */
-const SWIPE_STOP='input,textarea,select,button,a,pre,code,.fbox,.lab,.plot,.ctl,.track,.fcard,.opts,.gl-list,.ov,.katex-display,.mth,[data-noswipe]';
+const SWIPE_STOP='input,textarea,select,button,a,pre,code,.fbox,.lab,.plot,.simbox,.net,.fcard,.opts,.gl-list,.ov,.katex-display,.mth,[data-noswipe]';
 function sideways(el){for(let n=el;n&&n!==document.body&&n.nodeType===1;n=n.parentElement){
   if(n.matches(SWIPE_STOP))return true;
   if(n.scrollWidth>n.clientWidth+2){const ox=getComputedStyle(n).overflowX;if(ox==='auto'||ox==='scroll')return true}}return false}
@@ -755,7 +800,7 @@ addEventListener('touchend',e=>{
 /* ---------- selftest: render every step, check for exceptions ---------- */
 function selftest(){
   const errs=[];let n=0;
-  QUESTS.forEach((q,qi)=>q.steps.forEach((s,i)=>{try{V={v:'quest',q:qi,i};rQuest();n++;
+  QUESTS.forEach((q,qi)=>q.steps.forEach((s,i)=>{try{V={v:'quest',q:qi,i};dropSim();rQuest();n++;
     if(s.t==='lab'){const L=$(root,'#body')._lab;L.O.forEach((o,k)=>{if(!isFinite(o.fn(L.vals)))errs.push('Q'+q.n+' step '+(i+1)+': output "'+o.label+'" is not a finite number at default values')})}
     if(!root.textContent.trim())errs.push('Q'+q.n+' step '+(i+1)+': empty')}catch(e){errs.push('Q'+q.n+' step '+(i+1)+' ('+s.t+'): '+e.message)}}));
   ['map','review'].forEach(v=>{try{go({v});n++}catch(e){errs.push(v+': '+e.message)}});
@@ -763,13 +808,13 @@ function selftest(){
 }
 
 /* ---------- start ---------- */
-renderHud();
+if(!Ribbon.init(glCv))document.body.classList.add('nogl');Ribbon.calm(!!S.calm);
 if(/[?&]reveal/.test(location.search))document.body.classList.add('static');
 if(/[?&]selftest/.test(location.search)){selftest()}
 else{
   const m=location.hash.match(/^#q(\d+)\/(\d+)$/);
   if(m&&QUESTS[+m[1]-1])go({v:'quest',q:+m[1]-1,i:Math.max(0,Math.min(QUESTS[+m[1]-1].steps.length-1,+m[2]-1))});
   else if(location.hash==='#map')go({v:'map'});
-  else go({v:'title'});
+  else go({v:'map'});
 }
 })();

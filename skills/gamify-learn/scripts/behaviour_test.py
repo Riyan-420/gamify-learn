@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Behaviour test for a built gamify-learn game: resume, back-navigation, swipe safety, light and dark.
+"""Behaviour test for a built gamify-learn game: resume, back-navigation, swipe safety, paper.
 
 usage: python behaviour_test.py game.html [--w 390] [--h 844]
 Drives headless Chrome over the DevTools protocol with real touch events and checks:
-  1. the place in a quest is saved and START / CONTINUE / START OVER appear on the map
-  2. the title screen resumes the quest where you left it
-  3. coming BACK shows the whole page (nothing to re-reveal) and does not gate NEXT again
+  1. the place in a quest is saved and Continue / Restart appear on the map
+  2. Continue opens the quest where you left it
+  3. Back takes away one piece; Prev page shows the whole page (nothing to re-reveal) and does not gate Next again
   4. a deliberate horizontal swipe changes the screen; a pinch, a swipe on a code block, a zoomed-in swipe,
      a diagonal swipe and a swipe from the screen edge do NOT
-  5. light / dark follows the system until the learner chooses, is remembered, and paper is always light
+  5. the screen is black whatever the system prefers
 Needs Chrome, Chromium or Edge."""
 import argparse
 import json
@@ -84,25 +84,19 @@ with browser.Page(args.w, args.h, mobile=True, scale=2) as page:
     ok(s1 and s1.split("/")[1] != "1", f"moved forward ({s1})")
     saved = js("Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('gamify_learn_'))))).length>0")
     load("")                                           # reopen the file: no hash
-    title = js("document.querySelector('#app .btn.big')?.textContent||''")
-    ok(title.startswith("CONTINUE") and "step" in title, f"title offers a resume button ('{title.strip()[:40]}')")
-    js("document.querySelector('#app [data-a=start]').click()")
+    title = js("document.querySelector('#app [data-a=nq]')?.textContent||''")
+    ok(title.startswith("Continue at step"), f"the map offers a resume button ('{title.strip()[:40]}')")
+    js("document.querySelector('#app [data-a=nq]').click()")
     time.sleep(0.3)
-    ok(step() == s1, f"CONTINUE returns to the same screen ({step()} vs {s1})")
-    js("document.querySelector('.brand').click()")
+    ok(step() == s1, f"Continue returns to the same screen ({step()} vs {s1})")
+    load("#map")
+    btns = js("[...document.querySelectorAll('.qr')[0].querySelectorAll('[data-go]')].map(b=>b.textContent.trim())")
+    ok(btns and btns[0] == "Restart" and btns[-1].startswith("Step "), f"the quest row shows Restart and its step ({btns})")
+    js("document.querySelectorAll('.qr')[0].querySelector('[data-go]').click()")
     time.sleep(0.3)
-    btns = js("[...document.querySelectorAll('.qc')[0].querySelectorAll('.btn')].map(b=>b.textContent.trim())")
-    ok(btns and "CONTINUE" in btns[0] and "START OVER" in btns[-1], f"map card shows CONTINUE + START OVER ({btns})")
-    js("document.querySelectorAll('.qc')[0].querySelector('.btn.ghost').click()")
-    time.sleep(0.3)
-    ok(step().endswith("/1"), f"START OVER goes to step 1 ({step()})")
-    js("document.querySelector('.brand').click()")
-    time.sleep(0.2)
-    js("document.querySelectorAll('.qc')[0].click()")   # a tap on the card body must do nothing
-    time.sleep(0.2)
-    ok(js("location.hash") == "#map", "tapping the card body does not open the quest")
+    ok(step().endswith("/1"), f"Restart goes to step 1 ({step()})")
 
-    print("2. back shows the whole page")
+    print("2. back and previous page")
     load("")
     js("localStorage.clear()")              # section 1 saved progress, which would pre-reveal screens
     load("#q1/1")
@@ -124,13 +118,15 @@ with browser.Page(args.w, args.h, mobile=True, scale=2) as page:
     press("ArrowRight", found)                         # reveal the rest, then leave
     press("ArrowRight")
     ok(step() != here, "moved to the next screen")
-    press("ArrowLeft")
-    ok(step() == here, f"BACK returns to the screen ({step()})")
+    press("PageUp")
+    ok(step() == here, f"Prev page returns to the screen ({step()})")
     total = js("document.querySelectorAll('#body .rv').length")
     shown = js("document.querySelectorAll('#body .rv.on').length")
-    ok(total == shown, f"BACK shows the whole page at once ({shown}/{total})")
+    ok(total == shown, f"Prev page shows the whole page at once ({shown}/{total})")
     nxt = js("document.querySelector('[data-n=next]').textContent.trim()")
-    ok(nxt.startswith("NEXT") or nxt.startswith("MAP"), f"NEXT button is plain NEXT, nothing left to reveal ('{nxt[:4]}')")
+    ok(nxt in ("Next", "Map"), f"nothing left to reveal ('{nxt}')")
+    press("ArrowLeft")
+    ok(step() == here and js("document.querySelectorAll('#body .rv.on').length") == total - 1, "Back takes away one piece")
 
     print("3. swipe safety (touch)")
     load("#q1/3")
@@ -164,22 +160,12 @@ with browser.Page(args.w, args.h, mobile=True, scale=2) as page:
     base = step()
     swipe(300, 420, 120, 424)
     ok(step() == base, "swipe does nothing when switched off in Menu")
-    # light and dark
-    mode, paper = "document.documentElement.dataset.mode", "getComputedStyle(document.querySelector('.panel')).backgroundColor"
-    page.scheme(False)
-    load("#q1/2")
-    light = js(paper)
-    page.scheme(True)
-    time.sleep(0.3)
-    ok(js(mode) == "dark" and js(paper) != light, "an open page follows the system to dark")
-    cmd("Emulation.setEmulatedMedia", media="print", features=[{"name": "prefers-color-scheme", "value": "dark"}])
-    ok(js(paper) == light, "printing uses the light look")
-    cmd("Emulation.setEmulatedMedia", media="", features=[{"name": "prefers-color-scheme", "value": "dark"}])
-    js("document.querySelector('[data-a=mode]').click()")
-    load("#q1/2")
-    ok(js(mode) == "light", "the button in the bar wins over the system and is remembered")
-    js("document.querySelector('[data-a=menu]').click();document.querySelector('[data-mode=system]').click()")
-    ok(js(mode) == "dark" and js("document.querySelector('[data-mode=system]').classList.contains('blue')"), "Menu > Look > system follows the system again")
+    print("4. one look")
+    for dark in (False, True):
+        page.scheme(dark)
+        load("#q1/2")
+        ok(js("getComputedStyle(document.documentElement).backgroundColor") == "rgb(0, 0, 0)" or js("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)",
+           f"black page when the system prefers {'dark' if dark else 'light'}")
 
 print(f"\n{passes} passed, {len(fails)} failed")
 if fails:

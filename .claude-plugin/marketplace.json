@@ -6,7 +6,7 @@
     {
       "name": "gamify-learn",
       "source": "./",
-      "description": "Study games from course material (one offline HTML file, three styles, light and dark) and teaching figures."
+      "description": "Study games from course material (one offline HTML file, with moving explainers) and teaching figures."
     }
   ]
 }

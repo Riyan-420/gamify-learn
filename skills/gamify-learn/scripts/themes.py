@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""Theme registry. A theme is a look, not a different game: same engine, same course.json (see references/themes.md).
+"""The look. One theme, `metal`, in assets/themes/metal/: theme.css holds colour tokens, theme.json the font and the drawing hues.
 
-Every theme lives in assets/themes/<name>/ as
-  theme.json  label, browser colours [light, dark], embedded fonts, background markup, illustration recolouring
-  theme.css   colour tokens for light and dark plus the theme's own shapes; loaded after engine.css
-  theme.js    window.__THEME = {icons, palette}
-
-Illustrations are drawn once in the retro palette (visual-learn/scripts/svgkit.py). retheme() moves those colours to the theme;
-with `night` it also writes each colour as a CSS variable with a matching dark value, so drawings follow the light/dark switch.
-`pastel` (v1.3 preview) stays an alias of `minimal`.
+Lesson drawings keep their own colours for paper. For the screen, retheme() writes every colour as a CSS variable with a dark violet
+value chosen by its role (box, shape, line, text), so an old course needs no change. Old theme names are aliases of `metal`.
 """
 import colorsys
 import json
@@ -16,7 +10,7 @@ import os
 import re
 
 THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "themes")
-ALIASES = {"pastel": "minimal"}
+ALIASES = {n: "metal" for n in ("retro", "minimal", "modern", "pastel")}   # old courses build unchanged
 _FONT_OLD = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 _TAG = re.compile(r"""<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>""")
 _ATTR = re.compile(r"""\b(fill|stroke|stop-color|flood-color)=("[^"]*"|'[^']*')""")
@@ -32,7 +26,7 @@ _cache = {}
 
 def names():
     """Theme names a user may pick, default first (aliases not listed)."""
-    return sorted(os.listdir(THEME_DIR), key=lambda n: (n != "retro", n))
+    return sorted(os.listdir(THEME_DIR), key=lambda n: (n != "metal", n))
 
 
 def resolve(name):
@@ -63,55 +57,73 @@ def lum(h):
     return .2126 * r + .7152 * g + .0722 * b
 
 
-def _snap(c, svg):
-    """Colour not in the exact map: move it to the nearest theme hue, keep its lightness.
-    Lets hand-picked colours from any palette (e.g. old pastel courses) follow the theme."""
-    hues = svg.get("hues")
-    if not hues:
-        return c
-    h, l, s = _hls(c)
-    if l > .97 or l < .04:
-        return c
-    if s < .16:
-        nh, _, ns = _hls(svg["neutral"])
-        return _hex(nh, l, min(s, ns))
-    best = min(hues, key=lambda a: min(abs(_hls(a)[0] - h), 1 - abs(_hls(a)[0] - h)))
-    ah, _, as_ = _hls(best)
-    return _hex(ah, l, min(as_, max(s, .35)))
+def _family(h):
+    """The colour family of a hue in degrees."""
+    return ("red" if h < 14 or h >= 335 else "orange" if h < 42 else "yellow" if h < 72 else "green" if h < 172
+            else "cyan" if h < 197 else "blue" if h < 256 else "purple")
 
 
-def _night(c, role, d):
-    """Dark value of a light colour. role: box (text may sit on it), shape (path, polygon), line, text, shade.
-    Boxes stay dark enough for light text; shapes, lines and text stay bright enough to see on the dark card d["bg"]."""
+def _night(c, role, hues, keep=()):
+    """Screen value of a drawing colour. role: box (text may sit on it), shape (path, polygon), line, text, shade.
+    The hue moves to the theme's hue for that family, unless the lesson's own words name the colour (keep)."""
     if role == "shade":
         return "#000000"
     h, l, s = _hls(c)
-    lu, (bh, bl, bs) = lum(c), _hls(d["bg"])
+    lu = lum(c)
+    if s < .17 or l > .975 or l < .06:                           # greys, ink and paper
+        if role == "text":
+            return "#f4efff" if lu < .06 or l > .8 else "#b7abd4"
+        if role == "line":
+            return "#cbbdf0" if lu < .06 else "#7d6fa3" if l < .72 else "#0b0616" if l > .975 else "#42346a"
+        if l > .975:
+            return "#0b0616"
+        if l > .8:
+            return "#1d1430"
+        return ("#cbbdf0" if role == "shape" else "#2a1a4a") if lu < .06 else "#8d7fb8" if role == "shape" else "#4a3d70"
+    fam = _family(h * 360)
+    hue = {"red": 4, "orange": 27, "yellow": 48, "green": 148, "blue": 216, "cyan": 190, "purple": 274}[fam] if fam in keep else hues[fam]
+    sat = .62 if fam in keep else .9
+    hsl = lambda sa, li: _hex(hue / 360, li, sa)
     if role == "text":
-        return c if lu > .55 else d["ink"] if lu < .06 or s < .2 else _until(h, l, s, lambda x: lum(x) >= .46, .02)
-    if l >= .8 and (s < .16 or lu > .6):                          # paper and tints
-        grey = s < .16 or l > .94
-        return _hex(bh if grey else h, bl + (1 - l) * (1.6 if role == "line" else .9), bs if grey else min(s, .45))
-    if role == "box":
-        return _hex(h, max(l, bl + .12), s) if lu < .06 else _until(h, l, s, lambda x: lum(x) <= .15, -.02)
-    return d["line"] if lu < .08 or s < .2 and l < .5 else _until(h, l, s, lambda x: lum(x) >= .16, .02)
+        return hsl(.95 if sat > .8 else .8, .82) if l < .9 else "#ffffff"
+    if l > .78:                                                   # a tint
+        return hsl(.55, .30 if role == "line" else .24 if fam == "yellow" else .165)
+    if role == "line":
+        return hsl(.55, .88) if fam == "yellow" and fam not in keep else hsl(sat, .70)
+    if role == "shape":
+        return hsl(sat, .68)
+    li = .5
+    while lum(hsl(.66, li)) > .15:
+        li -= .02
+    return hsl(.66, li)
 
 
-def _until(h, l, s, ok, step):
-    while not ok(_hex(h, l, s)) and 0 < l < 1:
-        l += step
-    return _hex(h, l, s)
+def recolour(css, tint):
+    """The whole look in another hue: ocean moves every violet to deep blue and leaves lightness alone."""
+    if tint == "violet":
+        return css
+
+    def move(r, g, b):
+        h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+        d = h * 360
+        if s < .06 or not 219 <= d <= 335:
+            return r, g, b
+        return tuple(round(v * 255) for v in colorsys.hls_to_rgb((217 - (d - 219) / 116 * 19) / 360, l * (.84 if s > .5 and .3 < l < .72 else 1), s))
+    css = re.sub(r"#([0-9a-fA-F]{6})\b", lambda m: "#%02x%02x%02x" % move(*(int(m[1][i:i + 2], 16) for i in (0, 2, 4))), css)
+    return re.sub(r"(rgb\(|--[\w-]+:)(\d{1,3}) (\d{1,3}) (\d{1,3})(?=[/);}])", lambda m: m[1] + " ".join(map(str, move(int(m[2]), int(m[3]), int(m[4])))), css)
 
 
-def _painter(svg, dark, night):
+def _painter(svg, hues, night, keep):
     def one(c, role):
         c = c.lower()
         c = "#" + "".join(x * 2 for x in c[1:]) if len(c) == 4 else c
-        light = svg["map"].get(c) or _snap(c, svg)
+        light = svg["map"].get(c, c)
         if night is None:
             return light
-        name = f"x{light[1:]}{role[0]}" if role != "shade" else f"x{light[1:]}d"
-        night[name] = (light, _night(light, role, dark))
+        kept = [_family(_hls(light)[0] * 360)] if keep else []
+        kept = kept if kept and kept[0] in keep else []
+        name = f"x{light[1:]}{role[0]}" + ("k" if kept else "") if role != "shade" else f"x{light[1:]}d"
+        night[name] = (light, _night(light, role, hues, kept))
         return f"var(--{name})"
 
     def paint(v, role):
@@ -128,37 +140,60 @@ def _painter(svg, dark, night):
     return one, tag
 
 
-def retheme(node, theme, night=None):
-    """Return a copy of `node` with its drawings in the colours of `theme`. Text is never touched, only tags and `color` fields.
-    night: pass a dict to get var(--...) colours; it fills with name -> (light, dark), see night_css()."""
-    t = load(theme)
-    svg = t["svg"]
-    one, tag = _painter(svg, t["dark"], night)
+_CELL = re.compile(r"""<(table|thead|tbody|tr|th|td)\b([^>]*?)\sstyle=("[^"]*"|'[^']*')""")
+_NAMED = re.compile(r"\b(red|orange|yellow|green|blue)\b", re.I)
 
-    def drawing(s):
+
+def _cells(m):
+    """Lessons may carry inline table styles; the engine draws tables, so only 'this cell is marked' survives."""
+    mark = m.group(1) == "td" and re.search(r"background\s*:\s*(?!none|transparent)", m.group(3))
+    return f"<{m.group(1)}{m.group(2)}" + (" class='hl'" if mark else "")
+
+
+def _words(n, key=""):
+    """The plain text of a step, with the words inside its drawings, so 'yellow cells' stay yellow."""
+    if isinstance(n, dict):
+        return " ".join(_words(v, k) for k, v in n.items() if k not in ("code", "src"))
+    if isinstance(n, list):
+        return " ".join(_words(v) for v in n)
+    return re.sub(r"<[^>]+>", " ", n) if isinstance(n, str) else ""
+
+
+def retheme(node, theme, night=None, tint="violet"):
+    """Return a copy of `node` with its drawings in the colours of `theme`. Text is never touched, only tags and `color` fields.
+    night: pass a dict to get var(--...) colours; it fills with name -> (paper, screen), see night_css()."""
+    t = load(theme)
+    svg, hues = t["svg"], t["hues"][tint]
+
+    def drawing(s, tag):
         if night is not None and "<svg" in s and _FOREIGN.search(s):
             s = re.sub(r"<svg\b(?![^>]*\bclass=)", '<svg class="lc"', s)
-        s = _TAG.sub(tag, s)
+        s = _TAG.sub(tag, _CELL.sub(_cells, s))
         if "<svg" in s:
             k = svg.get("rx_scale", 1)
             s = _RX.sub(lambda m: f"rx={m.group(1)}{round(float(m.group(2)) * k, 1):g}{m.group(1)}" if float(m.group(2)) >= 2 else m.group(0), s)
-            if "shadow" in svg:
-                s = _SHADOW.sub(lambda m: _TAG.sub(tag, svg["shadow"]), s)
+            s = _SHADOW.sub("<feOffset dx='0' dy='0'/>", s)
             s = s.replace(_FONT_OLD, svg.get("font", _FONT_OLD))
         return s
 
-    def walk(n, key=""):
+    def walk(n, key="", pen=None):
+        pen = pen or _painter(svg, hues, night, ())
         if isinstance(n, str):
-            return one(n, "text") if key == "color" and _HEX.fullmatch(n) else drawing(n) if "<" in n and key != "code" else n
+            return pen[0](n, "text") if key == "color" and _HEX.fullmatch(n) else drawing(n, pen[1]) if "<" in n and key != "code" else n
         if isinstance(n, list):
-            return [walk(v, key) for v in n]
-        return {k: walk(v, k) for k, v in n.items()} if isinstance(n, dict) else n
+            return [walk(v, key, pen) for v in n]
+        if isinstance(n, dict):
+            if "type" in n:
+                named = {w.lower() for w in _NAMED.findall(_words(n))}
+                pen = _painter(svg, hues, night, named) if named else pen
+            return {k: walk(v, k, pen) for k, v in n.items()}
+        return n
     return walk(node)
 
 
-def night_css(night):
+def night_css(night, tint="violet"):
     """The colours collected by retheme() as tokens: light values (also inside a light card), then dark values."""
     if not night:
         return ""
     row = lambda i: "".join(f"--{k}:{v[i]};" for k, v in sorted(night.items()))
-    return f":root,.lc{{{row(0)}}}\n@media screen{{:root[data-mode=dark]{{{row(1)}}}}}"
+    return f":root{{{row(0)}}}\n@media screen{{:root{{{recolour(row(1), tint)}}}.lc{{{row(0)}background:#fff;border-radius:14px}}}}"

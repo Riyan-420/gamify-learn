@@ -6,14 +6,14 @@ Text fields accept `**key term**`, `` `code` ``, `==highlight==`, `[[0|x]]` to `
 
 ```json
 {"title": "...", "slug": "compound-interest", "subtitle": "...", "about": "note for How it works", "lang": "en",
- "theme": "retro", "style": "slides", "focus_minutes": 15, "linear": true,
+| `theme` | leave out. There is one look; old names still build. deep ocean blue by default, `"tint":"violet"` for the older hue |
  "concepts": [{"id": "principal", "name": "Principal (P)"}],
  "glossary": [{"term": "Principal (P)", "meaning": "...", "where": "Quest 1"}],
  "sources": [{"id": "L6", "label": "Lecture 6", "title": "Attention", "unit": "slide"}],
  "quests": []}
 ```
 
-- `slug` names the saved progress in the browser: give every course its own. `theme`: `retro`, `minimal`, `modern`.
+- `slug` names the saved progress in the browser: give every course its own.
 - `style: "slides"`: a teaching deck (7 passive screens in a row allowed, fewer quizzes and cards). `max_passive` overrides the limit. Leave `style` out for a normal game.
 - `linear: false` unlocks all quests. `math: false`: simple sums are plain text on purpose.
 - `solve_rating: "guide"`: the rating after a `solve` reads "on my own / with the answer guide / not yet" and the map counts ON MY OWN. For practice decks.
@@ -52,7 +52,21 @@ Any step takes `title`, `teaches`, `needs`, `source`. Most take the callouts `an
 | `dump` | `points`: what they should have remembered |
 | `html` | `html` |
 | `lab` | below |
+| `net` | `in`: `[28,28,1]` (or `[16000,1]`), `layers`: `["conv 5x5 x20 p2","pool 2x2 s2","flatten","fc 500"]`, `mode`: `worked` (default), `fade`, `blank`; optional `ask` |
+| `unseen` | `q`, `picture` (options), `pick` (index), `given`, `asked`, `same`, `twist`, `next` (first one is right), `answer` (list of lines, the last one holds the numbers to type), `marks` |
 | `proof`, `graph`, `spot` | `maths.md` |
+
+### net: the engine does the arithmetic
+
+`conv KxK xF pP sS` (defaults p0 s1; `same`, `nobias`), `conv K xF` for a 1-D signal, `pool KxK sS` or `avgpool` (stride defaults to the window), `flatten`, `fc N`. Never write sizes, sums or explanations: they are computed and worded from these lines.
+
+### unseen: short picture codes
+
+`strip W kK sS pP`, `grid HxW kK`, `dense A>B`, `block HxWxC>HxWxC`, each with an optional `| caption`.
+
+### sim
+
+`"sim":{"type":"conv","w":7,"k":3,"p":0,"s":2,"data":"small","knobs":true}` on any step shows a moving 3D picture. Types: `lenet`, `conv` (`w k p s`), `brick` (`k cin cout`), `pool`, `fc`, and the flat scenes `matmul`, `bars`, `beam`, `box`, `coll`, `descent`, `flow`, `gauss`, `grid`, `index`, `iou`, `lanes`, `nms`, `quant`, `reach`, `sort`, `tconv`, `wave` (for example `{"type":"wave","pos":2,"d":4}`). Each scene's `check` in `assets/engine/scenes.js` lists its fields, and the page shows its message when one is missing. `knobs` lets the learner change the sizes. `at` picks the sim step: a list beside `lines` or `parts`, or a number on each entry of `steps`. The files are embedded only when a course uses `sim`.
 
 ### Figures (on `figure`, `idea`, `code`)
 

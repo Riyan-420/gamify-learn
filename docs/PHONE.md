@@ -23,7 +23,7 @@ Tested in a phone emulator (Chrome at 390 and 320 px wide, touch on), not on a p
 | Tap **Reveal / Next**, or swipe left | show the next piece, then go on |
 | Tap **Back**, or swipe right | go back a screen |
 | Tap a picture | enlarge it |
-| **Menu** | light or dark, calm mode, sound, swipe off, export and import |
+| **Menu** | calm mode, sound, swipe off, export and import |
 
 Turn the phone sideways for wide pictures.
 

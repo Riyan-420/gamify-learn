@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build a single self-contained HTML game from a course.json.
 
-usage: python build.py course.json [-o out.html] [--theme retro|minimal|modern] [--no-validate]
+usage: python build.py course.json [-o out.html] [--tint violet|ocean] [--no-validate]
 
 Images referenced by relative path (figure steps: "src", or <img src="..."> inside html/viz strings)
 are inlined as base64 so the output is one file that works offline.
 
-Themes: `--theme minimal` or `"theme": "minimal"` in course.json (references/themes.md). Every build has a light and a dark look.
+One look (assets/themes/metal); old theme names in course.json still build. Deep ocean blue is the default; `--tint violet` keeps the source hues.
+The simulation files (three.js included, about 0.8 MB) are embedded only when a step has a `sim`.
 """
 import argparse, base64, json, mimetypes, os, re, sys
 
@@ -102,11 +103,28 @@ def draw_figures(node, base):
     return n
 
 
+def tint_js(js, tint):
+    """engine.js uses CSS tokens; only the ribbon shader and a few figures carry colours of their own."""
+    return js if tint == "violet" else themes.recolour(js, tint).replace("[[.010, .30, .95], [.030, .16, 1.0], [.42, .070, 1.0]]", "[[.0, .36, .95], [.0, .25, .92], [.02, .52, 1.0]]").replace("vec3(.90,.84,1.)", "vec3(.82,.94,1.)")
+
+
+SOLID = {"lenet", "conv", "brick", "pool", "fc"}   # these need three.js, all others are drawn by scenes.js
+
+
+def sim_types(course):
+    return {s["sim"].get("type") for q in course["quests"] for s in q.get("steps", []) if s.get("sim")}
+
+
+def has_sim(course):
+    return any(s.get("sim") for q in course["quests"] for s in q.get("steps", []))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("course")
     ap.add_argument("-o", "--out")
-    ap.add_argument("--theme", choices=themes.names() + sorted(themes.ALIASES), help="look of the game (default: course.json \"theme\", else retro)")
+    ap.add_argument("--theme", choices=themes.names() + sorted(themes.ALIASES), help=argparse.SUPPRESS)
+    ap.add_argument("--tint", choices=["violet", "ocean"], help="hue of the look (default: course.json \"tint\", else ocean)")
     ap.add_argument("--no-validate", action="store_true")
     ap.add_argument("--strict", action="store_true", help="treat validation warnings as errors")
     a = ap.parse_args()
@@ -125,17 +143,16 @@ def main():
             print(f"{len(errs)} error(s), {len(warns) if a.strict else 0} warning(s) counted as errors. Fix them or pass --no-validate.")
             sys.exit(1)
 
-    asked = a.theme or course.get("theme", "retro")
+    asked = a.theme or course.get("theme", "metal")
     theme = themes.resolve(asked)
     if not theme:
         print(f"unknown theme {asked!r}; choose one of: {', '.join(themes.names())}")
         sys.exit(1)
-    if asked != theme:
-        print(f"  note: theme {asked!r} is now called {theme!r}")
+    tint = a.tint or course.get("tint", "ocean")
     tj = themes.load(theme)
     course = inline_images(course, os.path.dirname(course_path))
     night = {}
-    course = themes.retheme(course, theme, night)
+    course = themes.retheme(course, theme, night, tint)
     figures = draw_figures(course, os.path.dirname(course_path))
     out = a.out or os.path.splitext(course_path)[0] + ".html"
     uses_math = (course_uses_math(course) or bool(course.get("math"))) and course.get("math") is not False
@@ -143,28 +160,32 @@ def main():
 
     cj = json.dumps(course, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     fonts = "\n".join(font_face(f["family"], "fonts/" + f["file"], f.get("weight", 400), f.get("style", "normal")) for f in tj["fonts"])
-    if figures and "Instrument Sans" not in fonts:
-        fonts += "".join("\n" + font_face("Instrument Sans", f"fonts/InstrumentSans-{k}-latin.woff", w) for k, w in (("Regular", 400), ("Bold", 700)))
+    sims = ""
+    if has_sim(course):
+        kinds = sim_types(course)
+        need = [f for f in (("three.min.js", "sims.data.js", "sims.js") if kinds & SOLID else ()) + (("scenes.js",) if kinds - SOLID else ()) if os.path.isfile(os.path.join(ASSETS, "engine", f))]
+        if not need:
+            print("  warning: a step uses `sim` but assets/engine/sims.js is missing; the page will say so in its place")
+        sims = "\n".join("<script>\n" + (themes.recolour(read("engine", f), tint) if f == "sims.js" else read("engine", f)).replace("</script", "<\\/script") + "\n</script>" for f in need)
+    simcss = read("engine", "sims.css") if sims and os.path.isfile(os.path.join(ASSETS, "engine", "sims.css")) else ""
     page = (read("engine", "template.html")
             .replace("{{LANG}}", course.get("lang", "en"))
-            .replace("{{THEME_LIGHT}}", tj["color"][0])
-            .replace("{{THEME_DARK}}", tj["color"][1])
-            .replace("{{THEME}}", theme)
+            .replace("{{TINT}}", tint)
             .replace("{{TITLE}}", re.sub(r"<[^>]+>", "", course["title"]).replace("&", "&amp;"))
             .replace("{{FONTS}}", fonts)
-            .replace("{{CSS}}", read("engine", "engine.css"))
-            .replace("{{THEME_CSS}}", read("themes", theme, "theme.css") + themes.night_css(night) + (figure.CSS if figures else ""))
-            .replace("{{THEME_JS}}", read("themes", theme, "theme.js"))
+            .replace("{{CSS}}", themes.recolour(read("engine", "engine.css") + (figure.CSS.replace("'Instrument Sans'", "Geologica") if figures else "") + simcss, tint))
+            .replace("{{THEME_CSS}}", themes.recolour(read("themes", theme, "theme.css"), tint))
+            .replace("{{NIGHT}}", themes.night_css(night, tint))
+            .replace("{{SIM_JS}}", sims)
             .replace("{{KATEX_CSS}}", kcss)
             .replace("{{KATEX_JS}}", kjs)
-            .replace("{{BG}}", tj.get("bg", ""))
             .replace("{{COURSE_JSON}}", cj)
-            .replace("{{JS}}", read("engine", "engine.js")))
+            .replace("{{JS}}", tint_js("\n".join(read("engine", f) for f in ("ribbon.js", "net.js", "engine.js")), tint)))
     with open(out, "w", encoding="utf-8") as f:
         f.write(page)
     nq = sum(len(q.get("quiz", [])) for q in course["quests"])
     nc = sum(len(q.get("cards", [])) for q in course["quests"])
-    print(f"built {out}  ({len(page) // 1024} KB, theme {theme}, {len(course['quests'])} quests, {nq} quiz questions, {nc} cards)")
+    print(f"built {out}  ({len(page) // 1024} KB, tint {tint}, {len(course['quests'])} quests, {nq} quiz questions, {nc} cards)")
 
 
 if __name__ == "__main__":

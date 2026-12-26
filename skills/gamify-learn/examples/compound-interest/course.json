@@ -524,7 +524,7 @@
       ]
      },
      "tries": [
-      "Set t = 5, then 20, then 40. Where does the red curve pull away from the blue line?",
+      "Set t = 5, then 20, then 40. Where does the compound curve pull away from the simple line?",
       "Drop r to 3%, then raise it to 12%. Which slider bends the curve most?",
       "Move n from 1 to 12. How big is the change in A, really?",
       "Double P. Does A exactly double?"

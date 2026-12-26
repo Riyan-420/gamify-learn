@@ -4,14 +4,11 @@
 
 **Give your AI assistant a lecture. Get back a game that teaches it.**
 
-One HTML file. Works offline, on a phone or a laptop, light or dark.
+One HTML file. Works offline, on a phone or a laptop.
 
 [Install](#install) · [Try a demo](#try-a-demo) · [Make a game](#make-a-game) · [The research](skills/gamify-learn/references/evidence.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/figure-dark.webp">
-  <img src="docs/img/figure-light.webp" alt="A lesson on suspension bridges. The whole labelled bridge is on screen and the hangers are lit up, because the line being read is about hangers.">
-</picture>
+<img src="docs/img/figure.webp" alt="A lesson on suspension bridges. The whole labelled bridge is on screen beside the lines that explain it.">
 
 </div>
 
@@ -23,34 +20,21 @@ Built for people who lose focus on long slides (ADHD-friendly by design), and fo
 - **It comes back.** Warm-ups, flashcards after 1, 2, 4, 7 and 14 days, and boss raids that mix everything.
 - **You finish by solving.** Worked example, then your turn with hints, then problems that mix it all.
 
-## Three styles, light and dark
+## Pictures that move
 
-Same course, three looks. The assistant asks which one you want. Light or dark follows your device, or the sun and moon button.
+<img src="docs/img/explainers.webp" alt="Two moving explainers: a filter sliding over an image in 3D, and positional encoding drawn as two clock hands with their sine and cosine">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/styles-dark.webp">
-  <img src="docs/img/styles-light.webp" alt="The same formula screen in the Retro, Minimal and Modern styles">
-</picture>
-
-| Retro | Minimal | Modern |
-|---|---|---|
-| 8-bit arcade: pixel fonts, sky and bricks, stars at night | A quiet study sheet: paper, ink, one blue, a highlighter | A bold sticker sheet: ink outlines, hard shadows, yellow and blue |
+Play them, drag the slider, or go one step at a time. The numbers on them are worked out from the example in the lesson. There are explainers for convolution, pooling, matrix products, softmax, beam search, sorting, scheduling, quantisation, gradient descent and more ([list](skills/gamify-learn/references/schema.md)).
 
 ## See it, move it, break it
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/steps-dark.webp">
-  <img src="docs/img/steps-light.webp" alt="A graph built step by step, a lab with sliders, a worked matrix product with a reason for every line, and a solution with a planted mistake to find">
-</picture>
+<img src="docs/img/steps.webp" alt="A graph, a lab with sliders, a worked matrix product and a solution with a planted mistake to find">
 
 Graphs that build up one step at a time, labs with sliders, worked examples with a reason for every line, proofs, and solutions with a planted mistake for you to find.
 
 ## On your phone
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phones-dark.webp">
-  <img src="docs/img/phones-light.webp" alt="Five phone screens: a figure, the quest map, a worked example, a quiz and a flow chart">
-</picture>
+<img src="docs/img/phones.webp" alt="Four phone screens: the quest map, a figure, a worked example and a quiz">
 
 The figure stays in view while the lines go by. [How to put a game on a phone](docs/PHONE.md).
 
@@ -66,16 +50,16 @@ Download one, double-click it.
 
 ## Install
 
-**Claude Code**
+**As a plugin**, in an assistant that has the `/plugin` command:
 
 ```
 /plugin marketplace add Riyan-420/gamify-learn
 /plugin install gamify-learn@gamify-learn
 ```
 
-**Claude.ai, or any app that takes a skill file:** download `gamify-learn.skill` from the [latest release](https://github.com/Riyan-420/gamify-learn/releases/latest) and upload it where your app accepts skills. It is a zip: rename it if the app wants `.zip`.
+**As a skill file:** download `gamify-learn.skill` from the [latest release](https://github.com/Riyan-420/gamify-learn/releases/latest) and upload it where your app accepts skills. It is a zip: rename it if the app wants `.zip`.
 
-**By hand:** copy both folders in `skills/` into `~/.claude/skills/`.
+**By hand:** copy both folders in `skills/` into your assistant's skills folder.
 
 You get two skills. `gamify-learn` makes the games. `visual-learn` draws the figures and also works alone: *"draw me a labelled figure of a heat pump, I know nothing about them"*.
 
@@ -83,25 +67,26 @@ You get two skills. `gamify-learn` makes the games. `visual-learn` draws the fig
 
 > Use gamify-learn to turn `Lecture 3.pptx` and chapter 2 of the textbook into a study game. I know nothing about this topic and my exam is in two weeks.
 
-The assistant asks for a style, shows you the list of quests, writes the course, checks it and hands you one HTML file.
+The assistant shows you the list of quests, writes the course, checks it and hands you one HTML file.
 
 Without an assistant, write a `course.json` ([format](skills/gamify-learn/references/schema.md)) and run:
 
 ```bash
 cd skills/gamify-learn
 python scripts/validate.py course.json --strict
-python scripts/build.py course.json --theme modern
+python scripts/build.py course.json
 ```
 
 Python 3.9+ is enough to build. The tests drive Chrome or Edge, and Node.js lets the checker try every formula.
 
-## New in 1.6
+## New in 2.0
 
-- **Dark mode** in all three styles, figures and graphs included. Printing always uses the light look.
-- **visual-learn**, a new skill: give it the parts and the facts, and it places the labels and arrows, then measures the result in a real browser (overlaps, tiny text, weak contrast, parts that should touch but do not).
-- **Laptop screens are used.** Text and figure sit side by side instead of one narrow column.
-- **Cheaper to run.** The instructions an assistant reads before writing a course are less than half as long.
-- Fixed: formulas wider than a phone, clipped axis names, labels on top of lines, a Menu button pushed off small screens.
+- **One new look** in place of the three styles: black page, deep blue, one font. Old courses still build without changes.
+- **Moving explainers**, in 3D and 2D, for neural network layers and common algorithms.
+- **Network steps.** Give the layers of a network, and the sizes and parameter counts are worked out line by line.
+- **Unseen questions**: a familiar method in a new story, so you practise spotting which method fits.
+- **Step back one piece at a time**, or jump a whole page.
+- **Removed:** the Retro, Minimal and Modern styles and the light screen. [v1.6.0](https://github.com/Riyan-420/gamify-learn/releases/tag/v1.6.0) still has them.
 
 Older changes are in the [releases](https://github.com/Riyan-420/gamify-learn/releases) and the commit history.
 
@@ -115,4 +100,4 @@ Older changes are in the [releases](https://github.com/Riyan-420/gamify-learn/re
 
 ## Licence
 
-[MIT](LICENSE). Fonts are under the SIL Open Font License, KaTeX is MIT (both in `skills/gamify-learn/assets/`). The 3D view in `visual-learn` follows ideas from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
+[MIT](LICENSE). Fonts are under the SIL Open Font License, KaTeX and three.js are MIT (all in `skills/gamify-learn/assets/`). The 3D view in `visual-learn` follows ideas from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).

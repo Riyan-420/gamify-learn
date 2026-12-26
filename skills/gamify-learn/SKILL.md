@@ -1,6 +1,6 @@
 ---
 name: gamify-learn
-description: Turn course material (lecture slides, PDFs, notes, textbook chapters, a syllabus, or just a topic) into a study game, one offline HTML file in a style the user picks (retro, minimal or modern, light and dark), that teaches in one straight line from zero to solving problems. Quests unlock in order, every idea is taught once and then relearned, every formula is decoded symbol by symbol, figures and labs show how things work, and the finale is solving. Use when the user wants to learn or revise from material, wants gamified or interactive study material, is preparing for a quiz or exam, says they have ADHD or cannot focus on long slides, or complains that slides show formulas without explaining them.
+description: Turn course material (lecture slides, PDFs, notes, textbook chapters, a syllabus, or just a topic) into a study game, one offline HTML file on a true-black metal design, that teaches in one straight line from zero to solving problems. Quests unlock in order, every idea is taught once and then relearned, every formula is decoded symbol by symbol, figures and labs show how things work, and the finale is solving. Use when the user wants to learn or revise from material, wants gamified or interactive study material, is preparing for a quiz or exam, says they have ADHD or cannot focus on long slides, or complains that slides show formulas without explaining them.
 ---
 
 # gamify-learn
@@ -22,20 +22,20 @@ You write a `course.json`. The scripts turn it into one HTML file with quests, q
 
 ## Workflow
 
-1. **Ask the style, every time**, with the picker in `references/themes.md`, unless the user named one in this request. Then at most 3 short questions, skipping what you know: which material and which parts matter; what they already know (default: nothing); exam format and date.
+1. There is one look, so do not ask about style. Ask at most 3 short questions, skipping what you know: which material and which parts matter; what they already know (default: nothing); exam format and date.
 2. **Extract.** `python scripts/extract_text.py <file-or-folder> -o extracted` (pdf, pptx, docx, txt, md, html; `--images` saves pptx pictures). A scanned PDF has no text: say so. Keep the `--- slide N ---` / `--- page N ---` numbers for `source`.
 3. **Plan.** List every concept, what it needs, and which quest teaches it (at most about 5 new ones per quest). **Show the quest list and get a yes before writing.**
 4. **Write `course.json`.** Read `references/teaching.md` (how to write it) and `references/schema.md` (fields). For maths also read `references/maths.md`. Start from `examples/suspension-bridge/course.json`, a small complete course.
 5. **Check and build.**
    ```
    python scripts/validate.py course.json --strict
-   python scripts/build.py course.json -o Name.html [--theme retro|minimal|modern]
+   python scripts/build.py course.json -o Name.html [--tint violet|ocean]
    python scripts/smoke_test.py Name.html
    python scripts/mobile_test.py Name.html --w 390
    python ../visual-learn/scripts/check.py Name.html
    ```
    Fix every error. Fix a warning or tell the user why it stays.
-6. **Look at it.** Open the map, a figure, a decoder, a lab and a solve step, once light and once dark. `?reveal` in the address shows every screen complete. Say what you checked.
+6. **Look at it.** Open the map, a figure, a decoder, a lab and a solve step, once on a laptop and once at phone width. `?reveal` in the address shows every screen complete. Say what you checked.
 7. **Hand over.** The file; how to start (double-click; progress stays in that browser, Menu > Export moves it); the quests as a story; what you left out; what you could not verify. For a phone: `docs/PHONE.md` in the repository.
 
 ## Teaching decks

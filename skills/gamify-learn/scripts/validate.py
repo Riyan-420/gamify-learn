@@ -17,19 +17,19 @@ import themes
 import visual  # noqa: F401  (makes figure importable)
 import figure
 
-STEP_TYPES = {"predict", "idea", "decode", "worked", "lab", "figure", "dump", "quiz", "cards", "html", "flow", "compare", "solve", "code", "proof", "graph", "spot"}
+STEP_TYPES = {"predict", "idea", "decode", "worked", "lab", "figure", "dump", "quiz", "cards", "html", "flow", "compare", "solve", "code", "proof", "graph", "spot", "net", "unseen"}
 PASSIVE = {"idea", "decode", "worked", "figure", "flow", "compare", "html", "code", "proof", "graph"}
 EXPR_OK = re.compile(r"[A-Za-z0-9_+\-*/().,\s<>=?:%!&|]*")   # what a graph/lab expression may contain (JavaScript; ^ is XOR there, not a power)
 FORMULA_HINT = re.compile(r"(?<![A-Za-z])[A-Za-z]\w{0,3}\s*=\s*[^=\s]|\b\w\s*[\^/×·*]\s*\w|[√Σ∫≈≤≥]")
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 # math written as plain text instead of $...$ (rendered by KaTeX): powers, sqrt(), sums, matrices, 'a x b' products, exp()/ln()
 PLAIN_MATH = re.compile(r"[A-Za-z0-9)\]]\^[A-Za-z0-9(\-]|\bsqrt\(|\bsum_|\[[^\]]*\d[^\]]*;[^\]]*\d[^\]]*\]|\d\s+x\s+[\d(]|\)\s+x\s+[\d(]|\b(?:exp|ln|log|atan2?|cos|sin|tan)\(")
-SKIP_KEYS = {"fig", "focus", "source", "svg", "viz", "code", "html", "images", "src", "id", "ids", "type", "teaches", "needs", "credit", "alt", "tex", "expr", "plot", "controls", "fmt", "unit", "functions", "tangents", "secants", "shades", "vlines", "hlines", "texts", "params", "x", "y"}
+SKIP_KEYS = {"fig", "focus", "source", "svg", "viz", "code", "html", "images", "src", "id", "ids", "type", "teaches", "needs", "credit", "alt", "tex", "expr", "plot", "controls", "fmt", "unit", "functions", "tangents", "secants", "shades", "vlines", "hlines", "texts", "params", "x", "y", "sim", "at", "in", "layers", "mode", "picture"}
 
 
 # step type -> fields it cannot work without
 REQUIRED = {"idea": ["title", "lines"], "worked": ["title", "problem", "answer"], "solve": ["problem", "answer"], "proof": ["title", "claim"],
-            "spot": ["problem", "answer"], "predict": ["prompt", "answer"], "dump": ["points"], "code": ["code"], "lab": ["controls"]}
+            "spot": ["problem", "answer"], "predict": ["prompt", "answer"], "dump": ["points"], "code": ["code"], "lab": ["controls"], "net": ["in", "layers"], "unseen": ["q", "asked", "same", "twist", "answer"]}
 # step type -> (list field, fewest entries, what an entry is)
 AT_LEAST = {"decode": ("parts", 2, "one per symbol"), "worked": ("steps", 2, "label + work"), "solve": ("steps", 2, "shown after the attempt"),
             "proof": ("steps", 2, "label + work + reason"), "spot": ("steps", 3, "the solution that contains the mistake"), "flow": ("nodes", 2, "label + sub")}
@@ -57,7 +57,7 @@ def check(c, base="."):
         return ["course.json must be an object"], W
     if not c.get("title"):
         E.append("missing top-level 'title'")
-    if not themes.resolve(c.get("theme", "retro")):
+    if not themes.resolve(c.get("theme", "metal")):
         E.append("'theme' must be one of " + ", ".join(themes.names()) + " (see references/themes.md)")
     qs = c.get("quests")
     if not isinstance(qs, list) or not qs:
@@ -123,7 +123,7 @@ def check(c, base="."):
             if not re.fullmatch(r"[A-Za-z0-9_]+", q["id"]):
                 E.append(f"{P}: id must be letters/digits/underscore only (it is joined with '-')")
         if not q.get("outcomes"):
-            E.append(f"{P}: add 'outcomes' (what the learner can DO after this quest)")
+            W.append(f"{P}: add 'outcomes' (what the learner can DO after this quest)")
         if not q.get("question"):
             W.append(f"{P}: add a 'question' (the mystery this quest answers; curiosity keeps attention)")
         for cid in q.get("needs", []):
@@ -191,7 +191,7 @@ def check(c, base="."):
             W.append(f"{P}: start with a 'predict' step (guessing first improves memory)")
         if "dump" not in types and not slides:
             W.append(f"{P}: no 'dump' step (a 60-second brain dump is cheap retrieval practice)")
-        visual = any(s.get("type") in ("lab", "figure", "flow", "compare", "graph") or s.get("fig") or s.get("viz") or s.get("src") or s.get("images") or s.get("svg") for s in steps)
+        visual = any(s.get("type") in ("lab", "figure", "flow", "compare", "graph", "net") or s.get("sim") or s.get("fig") or s.get("viz") or s.get("src") or s.get("images") or s.get("svg") for s in steps)
         if not visual and not any(s.get("type") == "solve" for s in steps):
             W.append(f"{P}: nothing visual (add a lab, flow, compare, figure or an svg viz; the learner should SEE the idea)")
         # pacing: passive streaks lose attention; quiz placement counts as active
@@ -239,6 +239,21 @@ def check(c, base="."):
             if t in AT_LEAST:
                 k, least, what = AT_LEAST[t]
                 if len(s.get(k, [])) < least: E.append(f"{S}: {t} needs at least {least} '{k}' ({what})")
+            sim = s.get("sim")
+            if sim is not None and (not isinstance(sim, dict) or not sim.get("type")):
+                E.append(f"{S}: 'sim' must be an object with a 'type' (lenet, conv, brick, pool, fc, or a scene)")
+            if t == "net":
+                for l in s.get("layers", []):
+                    if not re.fullmatch(r"(flatten|fc \d+( nobias)?|(conv|pool|maxpool|avgpool) \d+([x×]\d+)?(( x\d+)| s\d+| p\d+| same| nobias)*)", l.strip().lower()):
+                        E.append(f"{S}: layer '{l}' is not understood (conv 5x5 x20 p2 s1, pool 2x2 s2, flatten, fc 500)")
+                if s.get("mode", "worked") not in ("worked", "fade", "blank"):
+                    E.append(f"{S}: mode is worked, fade or blank")
+            elif t == "unseen":
+                if s.get("picture") and not 0 <= s.get("pick", 0) < len(s["picture"]):
+                    E.append(f"{S}: 'pick' must be the index of the right picture")
+                last = s["answer"][-1] if isinstance(s.get("answer"), list) and s["answer"] else s.get("answer", "")
+                if not re.search(r"\d", str(last)):
+                    E.append(f"{S}: the last line of 'answer' must hold the number(s) the learner types")
             if t == "idea":
                 ls = s.get("lines", [])
                 if len(ls) > 6: W.append(f"{S}: {len(ls)} lines; chunk it (max ~5 per screen)")

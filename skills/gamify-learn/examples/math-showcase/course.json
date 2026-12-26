@@ -499,7 +499,7 @@
     {
      "type": "lab",
      "title": "Move $a$, $b$, $c$ and watch the roots",
-     "intro": "The red line is the parabola. Watch the discriminant: when it goes negative the curve floats off the axis.",
+     "intro": "The curve is the parabola. Watch the discriminant: when it goes negative the curve floats off the axis.",
      "controls": [
       {
        "id": "a",

@@ -1,0 +1,11 @@
+/* METAL. True black, dark violet glass, light that runs along the edges. The screen is always dark; paper is black on white.
+   Tokens only: every shape lives in engine.css. */
+:root{
+  --void:#000000;--ink:#f4efff;--dim:#b7abd4;--line:176 130 255;--g1:20 11 40;--g2:9 4 20;--lit:225 214 255;
+  --act:#7d22f0;--act-top:#9450ff;--act-low:#4a0ac4;--lead:#c9a6ff;--cool:#8fb0ff;--ok:#4fd6a0;--ok-soft:79 214 160;--warn:#ffb066;--warn-soft:255 176 102;
+  --k0:#cfa8ff;--k1:#8fb4ff;--k2:#74d0ee;--k3:#f3edff;--k4:#e0a0ff;--k5:#a99bff;
+  --blue-soft:#1b1036;--g-grid:#2b2048;--g-axis:#b7abd4;--g-ink:#f4efff;--g-halo:#050209;--g-s0:#c08aff;--g-s1:#7fa8ff;--g-s2:#f0e6ff;
+  --body:'Geologica',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,'Cascadia Mono',Consolas,Menlo,monospace;
+  --out:cubic-bezier(.16,1,.3,1);--r:18px}
+@media print{:root{--void:#fff;--ink:#000;--dim:#444;--line:0 0 0;--g1:255 255 255;--g2:255 255 255;--lead:#000;--cool:#000;--ok:#0b6b45;--warn:#8a4a00;
+  --k0:#6a1fc4;--k1:#1f44d6;--k2:#0a6b86;--k3:#000;--k4:#8a1fa8;--k5:#3a2ca8;--blue-soft:#eee;--g-grid:#ddd;--g-axis:#444;--g-ink:#000;--g-halo:#fff;--g-s0:#6a1fc4;--g-s1:#1f44d6;--g-s2:#444}}
