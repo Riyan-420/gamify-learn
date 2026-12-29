@@ -150,8 +150,8 @@ const FK = {
   text: (x, y, t, cls = '', anchor = 'middle') => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`,
   // box with a centred label; put '\n' in the label for a second, lighter line. data-i makes it pressable with FK.press
   box(x, y, w, h, label = '', cls = '', i = null) {
-    const L = String(label).split('\n'), cy = y + h / 2 + 7;
-    const t = L.length > 1 ? FK.text(x + w / 2, cy - 11, L[0]) + FK.text(x + w / 2, cy + 13, L[1], 'sub') : label === '' ? '' : FK.text(x + w / 2, cy, L[0]);
+    const L = String(label).split('\n'), cy = y + h / 2 + 7, low = h < 56, y1 = y + h / 2 - (low ? 6 : 7);
+    const t = L.length > 1 ? FK.text(x + w / 2, y1, L[0]) + FK.text(x + w / 2, y1 + (low ? 21 : 24), L[1], 'sub') : label === '' ? '' : FK.text(x + w / 2, cy, L[0]);
     return `<g class="kb0 ${cls}" ${i === null ? '' : `data-i="${i}" tabindex="0" role="button" aria-label="${L.join(', ')}"`}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(10, h / 4)}"/>${t}</g>`;
   },
   circle(x, y, r, label = '', cls = '', i = null) {
