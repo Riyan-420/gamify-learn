@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a study guide: one scrolling, offline HTML page per lecture.
-usage: python guide.py lecture.py [-o OUTDIR] [--design block|metro|both]
+usage: python guide.py lecture.py --design block|metro|both [-o OUTDIR]
 The lecture file holds content only (see references/guide.md). Formulas need Node.js at build time."""
 import argparse, base64, importlib.util, json, os, re, subprocess, sys
 
@@ -150,6 +150,6 @@ if __name__ == '__main__':
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument('lecture')
     a.add_argument('-o', '--out', default='.')
-    a.add_argument('--design', choices=['block', 'metro', 'both'], default='both')
+    a.add_argument('--design', choices=['block', 'metro', 'both'], required=True, help='ask the reader which one; both only when they want both')
     a = a.parse_args()
     build(a.lecture, a.out, list(DESIGNS) if a.design == 'both' else [a.design])

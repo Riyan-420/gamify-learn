@@ -14,14 +14,14 @@ Two kinds of output, both one HTML file that works offline:
 | You write | `lecture.py` and `lecture_fig.js` | `course.json` |
 | Design | **Block** or **Metro**, light and dark | metal |
 
-If the user does not say which one they want, make the guide. Ask Block or Metro only if they care; `--design both` builds the two from the same content.
+If the user does not say which one they want, make the guide. **Before you build a guide, ask one question: Block or Metro?** Say in a line how they differ (Block: open page, diagram on the left. Metro: tinted panels, a metro line that fills up as you read). Skip the question if they already named one, and keep their choice for the rest of the course. Build and check only that design. Use `--design both` only when they ask to see both.
 
 ## Study guide
 
 1. **Extract** the source: `python scripts/extract_text.py <file-or-folder> -o extracted`. Look at the slide pictures too, because diagrams carry content that the text misses.
 2. **Plan** 3 to 8 topics per lecture, in the order they depend on each other. Every slide belongs to a topic, or is left out on purpose and you say so.
 3. **Write** the two files. Read `references/guide.md` first and copy `guide/examples/numbers.py`. Taught but tight: assume they missed the class, then keep only what helps them understand or solve.
-4. **Build:** `python guide/guide.py lecture.py -o OUT --design both`
+4. **Build:** `python guide/guide.py lecture.py -o OUT --design block` (or `metro`, the one they chose)
 5. **Check:** `python guide/check.py CHECKS OUT/*.html`, then look at the contact sheets. Compute every number with Python and run any code that can run.
 6. **Hand over** the file, what you left out, and what you could not verify.
 

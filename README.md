@@ -92,7 +92,7 @@ Without an assistant, for a guide, copy the [example lecture](skills/gamify-lear
 
 ```bash
 cd skills/gamify-learn
-python guide/guide.py my_lecture.py -o out --design both
+python guide/guide.py my_lecture.py -o out --design block   # or metro
 ```
 
 For a game, write a `course.json` ([format](skills/gamify-learn/references/schema.md)) and run:

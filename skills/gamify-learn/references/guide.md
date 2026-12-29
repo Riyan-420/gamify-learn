@@ -1,12 +1,12 @@
 # Writing a study guide
 
-A guide is one scrolling page per lecture. Everything is visible; only the practice answers are hidden. You write two files, content (`name.py`) and figures (`name_fig.js`). The engine in `guide/` builds the page in two designs from the same content:
+A guide is one scrolling page per lecture. Everything is visible; only the practice answers are hidden. You write two files, content (`name.py`) and figures (`name_fig.js`). The engine in `guide/` builds the page in one of two designs. Ask the reader which one before you build:
 
 - **Block**: open page, diagram on the left, isometric blocks in the header.
 - **Metro**: tinted panels, diagram on the right, a metro line on the left edge that fills up as you read.
 
 ```
-python guide/guide.py name.py -o OUT [--design block|metro|both]
+python guide/guide.py name.py -o OUT --design block|metro
 python guide/check.py CHECKS OUT/*.html [--only wide,lap,ph]
 ```
 
