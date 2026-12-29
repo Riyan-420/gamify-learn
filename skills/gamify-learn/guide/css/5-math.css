@@ -10,3 +10,4 @@
 @media(max-width:900px){.mfb,.mst{min-width:0}.fb.mf .katex-display>.katex,.mst .katex-display>.katex{font-size:1.25em}.ms td .katex{font-size:1.15em}.ms td{overflow-x:auto;overflow-y:hidden;padding:4px 0!important}.ms td:last-child{width:auto}}
 .live .eq,.live2 .eq{font-family:KaTeX_Main,serif}.live .eq i,.live2 .eq i{font-family:KaTeX_Math,serif;font-style:italic}
 .dm{max-width:100%;overflow-x:auto;overflow-y:hidden}details .dm .katex-display>.katex{font-size:1.25em}details .dm .katex-display{text-align:left;margin:.5em 0}
+.fb.mf{grid-template-columns:minmax(0,1fr)}.fb.mf>*,.fb.mf .mfb{min-width:0;max-width:100%}

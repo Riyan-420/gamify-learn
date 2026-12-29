@@ -81,7 +81,7 @@ svg text{font-size:20px}.iso text{font-size:24px}.stv text{font-size:20px}.nd te
 .box h3 code{font-size:1em}.ans::before,pre i{color:var(--ct)}pre i{font-style:normal}pre b{color:var(--ct);font-weight:700}.ans+pre{margin-top:10px!important}
 .box pre{background:color-mix(in srgb,var(--c) 7%,var(--code))}.box .key{margin-top:16px}.fn .key+p{margin-top:16px}.fn{display:flex;flex-direction:column}
 .nt{border-style:dashed}.stack.evn{grid-template-rows:none;grid-auto-rows:1fr}
-.wr th,.wr td{white-space:normal;vertical-align:top;padding:11px 26px 11px 0}.wr td:first-child{white-space:nowrap}.wr td:last-child,.wr th:last-child{padding-right:0}.lg3{font-size:clamp(16px,3.6cqi,24px)}
+.wr th,.wr td{white-space:normal;vertical-align:top;padding:11px 26px 11px 0}.wr td:first-child{overflow-wrap:anywhere}@media(min-width:901px){.wr td:first-child{min-width:7.5em}}.wr td:last-child,.wr th:last-child{padding-right:0}.lg3{font-size:clamp(16px,3.6cqi,24px)}
 .cg{display:block;margin:0 -10px;padding:0 10px;border-radius:9px;transition:background-color .2s}.cg.now{background:color-mix(in srgb,var(--c) 24%,var(--code))}
 .st5{list-style:none;padding:0;counter-reset:s;display:grid;gap:4px}.st5 li{counter-increment:s;display:flex;align-items:center;gap:14px;margin:0;padding:5px 10px 5px 5px;border-radius:99px;transition:background-color .2s}.st5 li::before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid var(--c)}.st5 .now{background:color-mix(in srgb,var(--c) 16%,var(--sf2));font-weight:700}.st5 .now::before{background:var(--c);color:var(--on)}
 .kd4{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:12px;flex:1;align-content:space-evenly}.c:has(>.kd4){display:flex;flex-direction:column}.kd4 li{margin:0;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}.kd4 code{font-size:.94em}.kd4 span{font-weight:700}
@@ -121,6 +121,7 @@ svg text{font-size:20px}.iso text{font-size:24px}.stv text{font-size:20px}.nd te
 @media(max-width:900px){.mfb,.mst{min-width:0}.fb.mf .katex-display>.katex,.mst .katex-display>.katex{font-size:1.25em}.ms td .katex{font-size:1.15em}.ms td{overflow-x:auto;overflow-y:hidden;padding:4px 0!important}.ms td:last-child{width:auto}}
 .live .eq,.live2 .eq{font-family:KaTeX_Main,serif}.live .eq i,.live2 .eq i{font-family:KaTeX_Math,serif;font-style:italic}
 .dm{max-width:100%;overflow-x:auto;overflow-y:hidden}details .dm .katex-display>.katex{font-size:1.25em}details .dm .katex-display{text-align:left;margin:.5em 0}
+.fb.mf{grid-template-columns:minmax(0,1fr)}.fb.mf>*,.fb.mf .mfb{min-width:0;max-width:100%}
 /* figkit.js shapes: flat tints of the topic colour, one line weight, one text size */
 .fk{display:block;width:100%;height:auto;max-height:62vh}
 .fk text{font:700 20px var(--font);fill:var(--ink)}.fk text.sub{font-weight:400;font-size:18px;fill:var(--mut)}.fk text.big{font-size:22px}.fk .sm text,.fk text.sm{font-size:17px}.fk text.mono{font-family:JetBrains Mono,monospace}

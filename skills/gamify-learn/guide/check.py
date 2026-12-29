@@ -7,7 +7,7 @@ import asyncio, os, pathlib, sys
 from playwright.async_api import async_playwright
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from checks_js import CONTRAST, CUT, WRAP, SMALL, ROWS
+from checks_js import CONTRAST, CUT, WRAP, SMALL, ROWS, OVER
 
 DEV = {'wide': (1900, 905), 'lap': (1366, 768), 'ph': (390, 844)}
 SIDE = 'document.documentElement.scrollWidth-innerWidth'
@@ -43,6 +43,8 @@ async def layout(br, out, f, dev, th):
     if ov > 0: BAD.append(f'{tag}: the page scrolls sideways by {ov}px')
     if low: BAD.append(f'{tag}: low contrast {low}')
     if er: BAD.append(f'{tag}: script errors {er}')
+    over = await pg.evaluate(OVER)
+    if over: BAD.append(f'{tag}: {over}')
     empty = await pg.evaluate("[...document.querySelectorAll('.figx')].filter(x=>!x.children.length||x.getBoundingClientRect().height<60).map(x=>x.dataset.fig)")
     if empty: BAD.append(f'{tag}: empty figures {empty}')
     if th == 'light':
