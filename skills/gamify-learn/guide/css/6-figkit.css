@@ -1,0 +1,12 @@
+/* figkit.js shapes: flat tints of the topic colour, one line weight, one text size */
+.fk{display:block;width:100%;height:auto;max-height:62vh}
+.fk text{font:700 20px var(--font);fill:var(--ink)}.fk text.sub{font-weight:400;font-size:18px;fill:var(--mut)}.fk text.big{font-size:22px}.fk .sm text,.fk text.sm{font-size:17px}.fk text.mono{font-family:JetBrains Mono,monospace}
+.kb0{--f:color-mix(in srgb,var(--ink) 7%,var(--sf));--s:color-mix(in srgb,var(--ink) 34%,var(--sf))}.kb0 rect,.kb0 circle{fill:var(--f);stroke:var(--s);stroke-width:2;transition:fill .25s,stroke .25s}
+.kb0.on{--f:var(--c);--s:var(--c)}.kb0.on text{fill:var(--on)}.kb0.on text.sub{fill:var(--on)}
+.kb0.ga{--s:var(--gold);--f:color-mix(in srgb,var(--gold) 18%,var(--sf))}.kb0.te{--s:var(--teal);--f:color-mix(in srgb,var(--teal) 18%,var(--sf))}.kb0.or{--s:var(--orange);--f:color-mix(in srgb,var(--orange) 18%,var(--sf))}.kb0.bl{--s:var(--blue);--f:color-mix(in srgb,var(--blue) 18%,var(--sf))}
+.kb0.dash rect,.kb0.dash circle{stroke-dasharray:7 6;fill:none}.fk .dim rect,.fk .dim circle,.fk path.dim,.fk .dim path{opacity:.35}.fk .dim text{fill:var(--mut)}
+.kb0[data-i]{cursor:pointer;outline:none}.kb0[data-i]:hover rect,.kb0[data-i]:hover circle,.kb0[data-i]:focus-visible rect,.kb0[data-i]:focus-visible circle{stroke:var(--ink);stroke-width:3}
+.kl{fill:none;stroke:color-mix(in srgb,var(--ink) 58%,var(--sf));stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.kh{fill:color-mix(in srgb,var(--ink) 58%,var(--sf))}
+.kl.on,.on>.kl{stroke:var(--c);stroke-width:3.5}.on>.kh{fill:var(--c)}.kl.ga,.ga>.kl{stroke:var(--gold)}.ga>.kh{fill:var(--gold)}.kl.te,.te>.kl{stroke:var(--teal)}.te>.kh{fill:var(--teal)}.kl.or,.or>.kl{stroke:var(--orange)}.or>.kh{fill:var(--orange)}.kl.bl,.bl>.kl{stroke:var(--blue)}.bl>.kh{fill:var(--blue)}
+.kl.dash,.dash>.kl{stroke-dasharray:7 6}.kax{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round}.kc0{fill:none;stroke:var(--c);stroke-width:4}.kc0.ga{stroke:var(--gold)}.kc0.te{stroke:var(--teal)}.kc0.or{stroke:var(--orange)}.kc0.bl{stroke:var(--blue)}
+.kbtn{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}.kbtn button{min-width:44px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid color-mix(in srgb,var(--c) 45%,var(--sf));background:var(--sf);color:var(--ink);font:700 1em var(--font);cursor:pointer}.kbtn button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}.kbtn button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}

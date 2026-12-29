@@ -1,10 +1,10 @@
 {
   "name": "gamify-learn",
-  "description": "Turn course material into a study game, one offline HTML file: short quests, moving explainers, every formula decoded, labs, quizzes, spaced review. Comes with visual-learn, which draws labelled figures that explain how things work.",
-  "version": "2.0.0",
+  "description": "Turn course material into a study guide or a study game, one offline HTML file. Guides: one scrolling page per lecture in two designs, Block and Metro, with typeset maths, solved questions, touchable diagrams and practice. Games: short quests, moving explainers, quizzes, spaced review. Comes with visual-learn, which draws labelled figures that explain how things work.",
+  "version": "3.0.0",
   "author": { "name": "Riyan Khan Durrani" },
   "homepage": "https://github.com/Riyan-420/gamify-learn",
   "repository": "https://github.com/Riyan-420/gamify-learn",
   "license": "MIT",
-  "keywords": ["education", "study", "adhd", "gamification", "quiz", "flashcards", "diagrams", "animation"]
+  "keywords": ["education", "study", "study-guide", "exam", "adhd", "gamification", "quiz", "flashcards", "diagrams", "animation"]
 }

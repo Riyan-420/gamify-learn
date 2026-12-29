@@ -2,15 +2,30 @@
 
 # gamify-learn
 
-**Give your AI assistant a lecture. Get back a game that teaches it.**
+**Give your AI assistant a lecture. Get back a study guide you can read tonight, or a game that teaches it.**
 
 One HTML file. Works offline, on a phone or a laptop.
 
-[Install](#install) · [Try a demo](#try-a-demo) · [Make a game](#make-a-game) · [The research](skills/gamify-learn/references/evidence.md)
+[Install](#install) · [Try a demo](#try-a-demo) · [Make one](#make-one) · [The research](skills/gamify-learn/references/evidence.md)
 
-<img src="docs/img/figure.webp" alt="A lesson on suspension bridges. The whole labelled bridge is on screen beside the lines that explain it.">
+<img src="docs/img/block.webp" alt="A study guide in the Block design: a softmax diagram on the left, the explanation, formula and solved question on the right">
 
 </div>
+
+## Study guides
+
+One scrolling page per lecture. Everything is visible, and only the practice answers are hidden.
+
+- **Two designs from the same content.** *Block* is an open page with the diagram on the left. *Metro* has a line on the left that fills up as you read, and every topic is a station. Both have a light and a dark side.
+- **Maths looks like maths.** Fractions, sums, integrals and matrices are typeset, every symbol is explained, and a variable keeps its colour from the formula to the diagram.
+- **Diagrams you can touch.** Press a part, move a slider, or open it full screen. You can also hide the diagram to give the text more room.
+- **An ending for exams.** Formula sheet, multiple choice with a score, and long questions with hidden solutions.
+
+<img src="docs/img/metro.webp" alt="The same study guide in the Metro design, dark: a metro map of the topics on top and tinted panels below">
+
+## Study games
+
+<img src="docs/img/figure.webp" alt="A lesson on suspension bridges. The whole labelled bridge is on screen beside the lines that explain it.">
 
 Built for people who lose focus on long slides (ADHD-friendly by design), and for everyone who has stared at `P_C = R(P_W − C)` and thought: *but what IS P_C?*
 
@@ -44,6 +59,7 @@ Download one, double-click it.
 
 | Demo | What it shows |
 |---|---|
+| Four Useful Formulas: [Block](skills/gamify-learn/guide/examples/Four%20Useful%20Formulas%20-%20Study%20Guide%20%28Block%29.html), [Metro](skills/gamify-learn/guide/examples/Four%20Useful%20Formulas%20-%20Study%20Guide%20%28Metro%29.html) | a short study guide in both designs |
 | [How a Suspension Bridge Works](skills/gamify-learn/examples/suspension-bridge/suspension-bridge.html) | figures with a spotlight, a short two-quest course |
 | [Compound Interest](skills/gamify-learn/examples/compound-interest/compound-interest.html) | a complete four-quest game |
 | [Maths Showcase](skills/gamify-learn/examples/math-showcase/math-showcase.html) | equations, calculus, matrices, probability, proofs |
@@ -61,15 +77,25 @@ Download one, double-click it.
 
 **By hand:** copy both folders in `skills/` into your assistant's skills folder.
 
-You get two skills. `gamify-learn` makes the games. `visual-learn` draws the figures and also works alone: *"draw me a labelled figure of a heat pump, I know nothing about them"*.
+You get two skills. `gamify-learn` makes the guides and the games. `visual-learn` draws the figures and also works alone: *"draw me a labelled figure of a heat pump, I know nothing about them"*.
 
-## Make a game
+## Make one
+
+> Use gamify-learn to turn `Lecture 3.pptx` into a study guide in the Metro design. My exam is on Thursday.
+
 
 > Use gamify-learn to turn `Lecture 3.pptx` and chapter 2 of the textbook into a study game. I know nothing about this topic and my exam is in two weeks.
 
-The assistant shows you the list of quests, writes the course, checks it and hands you one HTML file.
+The assistant writes the content, builds it, checks it in a browser and hands you one HTML file.
 
-Without an assistant, write a `course.json` ([format](skills/gamify-learn/references/schema.md)) and run:
+Without an assistant, for a guide, copy the [example lecture](skills/gamify-learn/guide/examples/numbers.py) ([how it works](skills/gamify-learn/references/guide.md)) and run:
+
+```bash
+cd skills/gamify-learn
+python guide/guide.py my_lecture.py -o out --design both
+```
+
+For a game, write a `course.json` ([format](skills/gamify-learn/references/schema.md)) and run:
 
 ```bash
 cd skills/gamify-learn
@@ -79,13 +105,21 @@ python scripts/build.py course.json
 
 ## Requirements
 
-No other skills are needed: `visual-learn` is included, and so are the fonts, KaTeX and three.js. Python 3.9+ is enough to build a game, and a finished game needs only a browser.
+No other skills are needed: `visual-learn` is included, and so are the fonts, KaTeX and three.js. Python 3.9+ is enough to build a game. A guide with formulas also needs Node.js. A finished file needs only a browser.
 
 Optional:
 
 - `pip install pypdf python-pptx python-docx` to read PDF, PowerPoint and Word files with the bundled script.
-- Chrome or Edge to run the screen tests.
+- Chrome or Edge to run the screen tests (for guides also `pip install playwright pillow`).
 - Node.js to let the checker try every formula.
+
+## New in 3.0
+
+- **Study guides**, next to the games: one scrolling page per lecture, in the **Block** and **Metro** designs.
+- **A figure kit** so diagrams share one style in both designs and both themes, while the subject decides their form.
+- **Formulas that keep their shape.** The box follows the page and the formula only changes size.
+- **A checker for guides** that opens the page at three sizes, presses every control and reports cut text, weak contrast and overlaps.
+- The game engine is unchanged. Old courses still build.
 
 ## New in 2.0
 
@@ -108,4 +142,4 @@ Older changes are in the [releases](https://github.com/Riyan-420/gamify-learn/re
 
 ## Licence
 
-[MIT](LICENSE). Fonts are under the SIL Open Font License, KaTeX and three.js are MIT (all in `skills/gamify-learn/assets/`). The 3D view in `visual-learn` follows ideas from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).
+[MIT](LICENSE). Fonts are under the SIL Open Font License, KaTeX and three.js are MIT (in `skills/gamify-learn/assets/` and `guide/fonts/`). The 3D view in `visual-learn` follows ideas from [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT).

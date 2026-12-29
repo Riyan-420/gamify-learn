@@ -1,0 +1,12 @@
+/* Typeset maths. The box follows the page. The formula only ever changes its font size, so height and width scale together. */
+.katex{font-size:1.14em}.fb.mf .katex-display>.katex{font-size:clamp(1.2em,3.7cqi,1.75em)}.mst .katex-display>.katex{font-size:clamp(1.15em,1.55cqi,1.5em)}
+.mf{grid-template-rows:auto 1fr auto}.mfb{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;container-type:normal}.mfb .fm{flex:0 1 auto;min-width:0;max-width:100%}.mfb .sy{flex:1 1 225px;min-width:0}.mfb .fm{justify-items:start;overflow-x:auto;overflow-y:hidden;padding:4px 0}.mfb .katex-display{text-align:left}.mfb .katex-display>.katex,.mst .katex-display>.katex{text-align:left}.mf .sy{margin:0}.mn{margin:2px 0 0;max-width:none}
+@container(min-width:700px){.mf .sy{padding-left:32px;border-left:2px solid color-mix(in srgb,var(--c) 45%,var(--bg))}}
+.sy{align-items:baseline}.sy dt{font-weight:400;white-space:nowrap}.gv.sy dd{font-weight:400}
+.mst{list-style:none;padding:0;counter-reset:m}.mst li{counter-increment:m;display:grid;gap:4px 28px;align-items:center;padding:10px 0;margin:0!important}.mst li+li{border-top:1px solid color-mix(in srgb,var(--c) 26%,transparent)}.mst li>span::before{content:counter(m) ". ";font-weight:700;color:var(--ct)}.mst .dm{padding:5px 0;margin:0}
+@container(min-width:900px){.mst li{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}.mx{grid-template-columns:minmax(0,4fr) minmax(0,9fr)}}
+.ms td{white-space:nowrap;vertical-align:middle;padding:12px 30px 12px 0}.ms td .katex{font-size:1.22em}.ms td:last-child{padding-right:0;width:44%}
+.wide .hd+.tx{padding-top:18px}
+@media(max-width:900px){.mfb,.mst{min-width:0}.fb.mf .katex-display>.katex,.mst .katex-display>.katex{font-size:1.25em}.ms td .katex{font-size:1.15em}.ms td{overflow-x:auto;overflow-y:hidden;padding:4px 0!important}.ms td:last-child{width:auto}}
+.live .eq,.live2 .eq{font-family:KaTeX_Main,serif}.live .eq i,.live2 .eq i{font-family:KaTeX_Math,serif;font-style:italic}
+.dm{max-width:100%;overflow-x:auto;overflow-y:hidden}details .dm .katex-display>.katex{font-size:1.25em}details .dm .katex-display{text-align:left;margin:.5em 0}
