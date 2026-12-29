@@ -75,6 +75,8 @@ async def press(br, out, f, dev):
           s.querySelectorAll('.figx [role=button],.figx button,button:not(.fsb):not(.tuck)').forEach(b=>{b.dispatchEvent(new MouseEvent('click',{bubbles:true}));n++});
           s.querySelectorAll('input[type=range]').forEach(r=>{for(const v of [r.min,r.max,(+r.min+ +r.max)/2]){r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}));n++}});return n}""", i)
         await pg.evaluate(f"document.querySelector('#{i} .fsb').click()")
+        try: await pg.wait_for_selector('.stage.fs', timeout=5000)
+        except Exception: pass
         await pg.wait_for_timeout(450)
         r = await pg.evaluate("""()=>{const s=document.querySelector('.stage.fs');if(!s)return ['full screen did not open'];const o=[];
           const f=s.querySelector('.figx').getBoundingClientRect();if(f.bottom>innerHeight+1)o.push('figure runs off the screen');
