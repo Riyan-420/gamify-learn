@@ -7,14 +7,30 @@ description: Turn course material (lecture slides, PDFs, notes, textbook chapter
 
 Two kinds of output, both one HTML file that works offline:
 
-| | Study guide (default) | Study game |
+| | Study guide (Quick Study) | Study game (Detailed Game) |
 |---|---|---|
 | For | an exam that is close, revision, skimming | learning over days or weeks, trouble focusing |
 | Form | one scrolling page per lecture, everything visible | quests that unlock, one step at a time |
 | You write | `lecture.py` and `lecture_fig.js` | `course.json` |
-| Design | **Block** or **Metro**, light and dark | metal |
+| Design | **Block** or **Metro**, light and dark | **Deep Current**, dark only (`metal` in the code) |
 
-If the user does not say which one they want, make the guide. **Before you build a guide, ask one question: Block or Metro?** Say in a line how they differ (Block: open page, diagram on the left. Metro: tinted panels, a metro line that fills up as you read). Skip the question if they already named one, and keep their choice for the rest of the course. Build and check only that design. Use `--design both` only when they ask to see both.
+## Ask first
+
+Ask these questions before you build, all in one message. Skip any that the user has already answered.
+
+1. **When is your exam, test or quiz?**
+   Today or tomorrow / Within a week / More than a week away / No date, I'm just learning
+2. **How do you want to study?**
+   - Quick Study: one page per lecture that you scroll through, good for revision
+   - Detailed Game: learn from zero in quests, with quizzes and labs
+   - Both
+3. **Which design do you want for Quick Study?** (skip it if they only want the game)
+   - Block: open page, diagrams on the left
+   - Metro: tinted panels, with a metro line that fills up as you read
+
+Quick Study is the study guide below. Detailed Game is the study game, and it always comes in its one look, Deep Current. If they gave no material and no topic, ask for that too. Assume they know nothing about the topic unless they say otherwise.
+
+Then build. Use the exam date to decide how much to cover and what to put first. Build only what they chose, and keep the choices for the rest of the course. Use `--design both` only when they ask to see both designs.
 
 ## Study guide
 
@@ -46,11 +62,10 @@ You write a `course.json`. The scripts turn it into one HTML file with quests, q
 
 ### Workflow
 
-1. The game has one look, so do not ask about style. Ask at most 3 short questions, skipping what you know: which material and which parts matter; what they already know (default: nothing); exam format and date.
-2. **Extract.** `python scripts/extract_text.py <file-or-folder> -o extracted` (pdf, pptx, docx, txt, md, html; `--images` saves pptx pictures). A scanned PDF has no text: say so. Keep the `--- slide N ---` / `--- page N ---` numbers for `source`.
-3. **Plan.** List every concept, what it needs, and which quest teaches it (at most about 5 new ones per quest). **Show the quest list and get a yes before writing.**
-4. **Write `course.json`.** Read `references/teaching.md` (how to write it) and `references/schema.md` (fields). For maths also read `references/maths.md`. Start from `examples/suspension-bridge/course.json`, a small complete course.
-5. **Check and build.**
+1. **Extract.** `python scripts/extract_text.py <file-or-folder> -o extracted` (pdf, pptx, docx, txt, md, html; `--images` saves pptx pictures). A scanned PDF has no text: say so. Keep the `--- slide N ---` / `--- page N ---` numbers for `source`.
+2. **Plan.** List every concept, what it needs, and which quest teaches it (at most about 5 new ones per quest).
+3. **Write `course.json`.** Read `references/teaching.md` (how to write it) and `references/schema.md` (fields). For maths also read `references/maths.md`. Start from `examples/suspension-bridge/course.json`, a small complete course.
+4. **Check and build.**
    ```
    python scripts/validate.py course.json --strict
    python scripts/build.py course.json -o Name.html [--tint violet|ocean]
@@ -59,8 +74,8 @@ You write a `course.json`. The scripts turn it into one HTML file with quests, q
    python ../visual-learn/scripts/check.py Name.html
    ```
    Fix every error. Fix a warning or tell the user why it stays.
-6. **Look at it.** Open the map, a figure, a decoder, a lab and a solve step, once on a laptop and once at phone width. `?reveal` in the address shows every screen complete. Say what you checked.
-7. **Hand over.** The file; how to start (double-click; progress stays in that browser, Menu > Export moves it); the quests as a story; what you left out; what you could not verify. For a phone: `docs/PHONE.md` in the repository.
+5. **Look at it.** Open the map, a figure, a decoder, a lab and a solve step, once on a laptop and once at phone width. `?reveal` in the address shows every screen complete. Say what you checked.
+6. **Hand over.** The file; how to start (double-click; progress stays in that browser, Menu > Export moves it); the quests as a story; what you left out; what you could not verify. For a phone: `docs/PHONE.md` in the repository.
 
 ### Teaching decks
 

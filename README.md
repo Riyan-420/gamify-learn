@@ -34,6 +34,7 @@ Built for people who lose focus on long slides (ADHD-friendly by design), and fo
 - **Figures that explain.** The complete picture is there from the start. Each sentence lights up the part it talks about.
 - **It comes back.** Warm-ups, flashcards after 1, 2, 4, 7 and 14 days, and boss raids that mix everything.
 - **You finish by solving.** Worked example, then your turn with hints, then problems that mix it all.
+- **One look, Deep Current.** Dark ocean blue glass with light running along the edges.
 
 ## Pictures that move
 
@@ -86,7 +87,13 @@ You get two skills. `gamify-learn` makes the guides and the games. `visual-learn
 
 > Use gamify-learn to turn `Lecture 3.pptx` and chapter 2 of the textbook into a study game. I know nothing about this topic and my exam is in two weeks.
 
-The assistant writes the content, builds it, checks it in a browser and hands you one HTML file.
+Before it builds, the assistant asks up to three questions and skips the ones you have already answered:
+
+1. When is your exam, test or quiz?
+2. How do you want to study: Quick Study (the guide), Detailed Game, or both?
+3. Which design do you want for Quick Study: Block or Metro?
+
+Then it writes the content, builds it, checks it in a browser and hands you the HTML file.
 
 Without an assistant, for a guide, copy the [example lecture](skills/gamify-learn/guide/examples/numbers.py) ([how it works](skills/gamify-learn/references/guide.md)) and run:
 
